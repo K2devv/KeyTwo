@@ -1,0 +1,178 @@
+import { Bell, Eye, Monitor, Moon, Palette, Smartphone, Sun, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { PageHeader } from '../components/layout/PageHeader'
+import { Segmented } from '../components/motion/Segmented'
+import { Stagger, StaggerItem } from '../components/motion/Stagger'
+import { BackupSection } from '../components/settings/BackupSection'
+import { CategoryManager } from '../components/settings/CategoryManager'
+import { CalendarExport, FavoritesManager, LowBalanceSetting, RatesSettings, RulesManager } from '../components/settings/MoreSettings'
+import { SecuritySection } from '../components/settings/SecuritySection'
+import { Button } from '../components/ui/Button'
+import { Switch } from '../components/ui/Switch'
+import { promptInstall, useInstallPrompt } from '../lib/pwa'
+import { confirmDialog } from '../store/useConfirm'
+import { useStore } from '../store/useStore'
+import { toast } from '../store/useToast'
+import type { ThemePref } from '../types'
+
+const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
+
+export function Settings() {
+  const settings = useStore((s) => s.settings)
+  const { updateSettings, toggleBalanceHidden, resetAll } = useStore.getState()
+  const installEvent = useInstallPrompt((s) => s.event)
+  const installed = useInstallPrompt((s) => s.installed)
+
+  const toggleNotifications = async (on: boolean) => {
+    if (!on) return updateSettings({ notifications: false })
+    if (typeof Notification === 'undefined') return toast('This browser can’t show notifications.', { tone: 'error' })
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+    if (permission !== 'granted') return toast('Notifications are blocked. Allow them for this site in your browser settings.', { tone: 'error' })
+    updateSettings({ notifications: true })
+    toast('You’ll get a reminder when bills are due')
+  }
+
+  const reset = async () => {
+    const ok = await confirmDialog({
+      title: 'Erase all data?',
+      body: 'Every wallet, transaction, budget, goal, debt and setting will be deleted from this browser. This cannot be undone.',
+      confirmLabel: 'Erase everything',
+      danger: true,
+    })
+    if (ok) resetAll()
+  }
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader title="Settings" />
+
+      <Stagger className="space-y-4">
+        <Section title="Profile">
+          <label className="block">
+            <span className="mb-1.5 block text-sm text-muted">Your name</span>
+            <input
+              className="field"
+              value={settings.displayName}
+              onChange={(e) => updateSettings({ displayName: e.target.value })}
+              maxLength={24}
+              placeholder="What should KeyTwo call you?"
+            />
+          </label>
+        </Section>
+
+        <Section title="Appearance">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label icon={<Palette size={18} />} title="Theme" hint="System follows your device setting." />
+            <Segmented<ThemePref>
+              label="Theme"
+              value={settings.theme ?? 'system'}
+              onChange={(theme) => updateSettings({ theme })}
+              options={[
+                { value: 'system', label: 'System', icon: Monitor },
+                { value: 'light', label: 'Light', icon: Sun },
+                { value: 'dark', label: 'Dark', icon: Moon },
+              ]}
+            />
+          </div>
+        </Section>
+
+        <Section title="Privacy & security">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <Label icon={<Eye size={18} />} title="Hide balances" hint="Mask amounts across the app, handy in public." />
+              <Switch checked={settings.balanceHidden} onChange={toggleBalanceHidden} label="Hide balances" />
+            </div>
+            <div className="border-t border-line pt-4">
+              <SecuritySection />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Backups & data">
+          <BackupSection />
+        </Section>
+
+        <Section title="Reminders">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <Label icon={<Bell size={18} />} title="Bill notifications" hint="A notification when bills are due, shown when you open KeyTwo that day." />
+              <Switch checked={settings.notifications} onChange={toggleNotifications} label="Bill notifications" />
+            </div>
+            <div className="border-t border-line pt-4">
+              <CalendarExport />
+            </div>
+            <div className="border-t border-line pt-4">
+              <LowBalanceSetting />
+            </div>
+          </div>
+        </Section>
+
+        {!installed && (installEvent || isIOS) && (
+          <Section title="Install app">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Label icon={<Smartphone size={18} />} title="Add KeyTwo to your home screen" hint="Opens full screen and works offline." />
+              {installEvent ? (
+                <Button variant="primary" onClick={() => void promptInstall()}>
+                  Install
+                </Button>
+              ) : (
+                <span className="text-xs text-muted">In Safari: Share, then “Add to Home Screen”.</span>
+              )}
+            </div>
+          </Section>
+        )}
+
+        <Section title="Categories">
+          <div className="space-y-5">
+            <CategoryManager />
+            <div className="border-t border-line pt-4">
+              <RulesManager />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Favourites">
+          <FavoritesManager />
+        </Section>
+
+        <Section title="Currencies">
+          <RatesSettings />
+        </Section>
+
+        <Section title="Danger zone">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Delete everything KeyTwo stores in this browser.</p>
+            <Button variant="danger" onClick={reset}>
+              <Trash2 size={15} /> Reset all data
+            </Button>
+          </div>
+        </Section>
+
+        <StaggerItem>
+          <p className="px-1 text-xs text-dim">KeyTwo v{__APP_VERSION__} · Amounts in Philippine peso (₱) unless a wallet says otherwise</p>
+        </StaggerItem>
+      </Stagger>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <StaggerItem as="section" className="panel panel-hover p-4 sm:p-5">
+      <h2 className="mb-3 text-base font-semibold">{title}</h2>
+      {children}
+    </StaggerItem>
+  )
+}
+
+function Label({ icon, title, hint }: { icon: ReactNode; title: string; hint: string }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span className="text-muted">{icon}</span>
+      <span>
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted">{hint}</span>
+      </span>
+    </span>
+  )
+}

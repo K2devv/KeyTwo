@@ -1,0 +1,69 @@
+import { useEffect } from 'react'
+import { todayISO } from '../../lib/dates'
+import { cleanupReceipts, filesSupported } from '../../lib/files'
+import { formatPeso } from '../../lib/money'
+import { readPref, writePref } from '../../lib/prefs'
+import { showNotification } from '../../lib/pwa'
+import { billsDue } from '../../lib/reminders'
+import { useStore } from '../../store/useStore'
+import { txTitle } from '../transactions/TransactionRow'
+
+const NOTIFIED_KEY = 'keytwo-notified-on'
+
+/** Once a day, while the app is open, a system notification lists the bills due today or overdue. */
+function notifyDueBills() {
+  const { settings, transactions } = useStore.getState()
+  if (!settings.notifications) return
+  const today = todayISO()
+  if (readPref(NOTIFIED_KEY, [today] as const, '' as string) === today) return
+  const due = billsDue(transactions, new Date())
+  if (!due.length) return
+  writePref(NOTIFIED_KEY, today)
+  const body = due
+    .slice(0, 4)
+    .map((t) => `${txTitle(t)}: ${formatPeso(t.amount)}`)
+    .join('\n')
+  void showNotification(due.length === 1 ? '1 bill is due' : `${due.length} bills are due`, body, 'keytwo-bills')
+}
+
+/** Installment charges first (they change the card's statement), then the card bills. */
+function syncScheduled() {
+  const st = useStore.getState()
+  st.syncInstallments()
+  st.syncCardBills()
+}
+
+/** Removes receipt photos no transaction uses any more (kept a day for Undo). */
+function tidyReceipts() {
+  if (!filesSupported()) return
+  const used = new Set(useStore.getState().transactions.flatMap((t) => t.receipts ?? []))
+  void cleanupReceipts(used).catch(() => undefined)
+}
+
+/** Background chores for the open app: installments and card bills stay in sync, and due bills raise a notification. */
+export function useAppEffects() {
+  const wallets = useStore((s) => s.wallets)
+  const transactions = useStore((s) => s.transactions)
+  const installments = useStore((s) => s.installments)
+
+  // Recompute whenever the data changes (syncing is a no-op when nothing differs).
+  useEffect(() => {
+    syncScheduled()
+  }, [wallets, transactions, installments])
+
+  useEffect(() => {
+    notifyDueBills()
+    const tidy = setTimeout(tidyReceipts, 15_000)
+    // Coming back to the app (or past midnight) re-checks statements and notifications.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      syncScheduled()
+      notifyDueBills()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearTimeout(tidy)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+}

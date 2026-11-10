@@ -1,0 +1,106 @@
+# KeyTwo — personal finance coach
+
+A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline.
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:5173 (Vite picks the next free port if taken)
+npm test         # unit tests (logic) and UI tests (jsdom)
+npm run lint     # oxlint
+npm run check    # lint + type-check + tests, as CI runs them
+npm run build    # type-check + production build into dist/
+npm run preview  # serve dist/ (the offline service worker only runs in this production build)
+```
+
+## Screens
+
+- **Home**: reminders (bills due today or overdue, debts due soon, overdue backup), **quick add** (one-tap favourites), net balance with a 30-day trend, next income, next due bill, days left in the pay cycle, available and daily budget, wallet stack, recent activity, the **payday forecast** (“Will I make it to payday?”), **insights**, budgets & goals and the emergency fund at a glance, month overview.
+- **Wallets**: net worth (assets − liabilities), wallet cards (hold to drag and reorder), grid/list view, filter, archive. Each card shows its type (Bank account, Debit card, Credit card, E-wallet, Cash, Investment, Asset) and, when chosen, the bank / e-wallet / card issuer's logo. Wallets can hold **another currency** (USD, JPY, AED…) and show their peso value.
+- **Wallet detail**: one wallet's balance, monthly in/out, upcoming items and history. **Check balance** records the difference from your bank app as an adjustment; investments and assets get **Update value** and, for time deposits, the estimated value at maturity. Credit cards with a billing cycle also show the last statement balance, what is still due and installments still to be billed.
+- **Transactions**: History, Upcoming and **Calendar** tabs, with search (payee, note, wallet, amount or #tag), filters (including tag and a custom date range) and **Select** for editing many at once (category, wallet, tag, delete, with one Undo).
+- **Income**: paydays, income by source, history.
+- **Plan**: **budgets** per category, monthly or **per pay cycle**, with optional **rollover** (warnings at 80% and when over); the **emergency fund** meter and **savings goals** (linked to a wallet or tracked by hand, with a per-payday amount to set aside); **debts & loans** (*utang*) both ways with partial repayments, **loans with interest** (diminishing or add-on, with the full payment schedule) and **card installments**.
+- **Reports**: month vs month by category, a year view, **spending by tag**, top payees and a six-month category trend.
+- **Settings**: name, theme, hide balances, **app lock** (PIN, plus fingerprint / face unlock where the device supports it), **automatic backups** to a folder, password-protected backup and restore, **CSV export and import**, bill notifications, **calendar export**, low-balance warning, install the app, **categories** and **auto-category rules**, favourites, exchange rates, demo data, reset.
+
+## Interactions
+
+- **Pages** slide in tab order using native View Transitions; wallet cards morph from the list into their detail page.
+- **Long-press** (touch) or **right-click** a transaction for Edit / Duplicate / Mark paid / Delete.
+- **Pull down** at the top of a page on a phone to refresh.
+- **Phones** get an on-screen number pad for amounts and vibration feedback (where the device supports it).
+- **Undo** appears on every delete, archive, skip and CSV import.
+- **The Add form** suggests payees you've used before and fills their usual category (your auto-category rules come first). It can split one receipt across categories, split a bill with friends (their shares become money they owe you), add tags and receipt photos, note a foreign-currency receipt and save the entry as a favourite.
+- **Mark paid** opens a short form so a bill that varies (electricity, water, a card payment) can be recorded with the amount, date and wallet actually used. Future occurrences keep the planned amount.
+- Everything respects the OS "reduce motion" setting.
+
+## Design system ("Evergreen")
+
+Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNAPPY` / `GENTLE` springs in `src/lib/motion.ts`) are 150 ms press, 250 ms UI and 400 ms page.
+
+- Green (`accent`) is the brand colour and is used for actions, selection and income. Charts use green for income and violet for expenses, a pair that passes the colour-blind validator.
+- Light-mode text colours meet WCAG AA on every surface.
+- **Motion:** this is the lively version, where intros replay on every visit and the ambient loops run (clouds, sun, sheen, mascot). For the calmer "intros on first visit only" behaviour, set `MOTION_BUDGET = true` in `src/lib/session.ts`.
+- **Phones:** panels skip the backdrop blur and the background stays still, for performance.
+- **Premium touches:** a cursor spotlight on panels (mouse only, `useSpotlight`), soft film grain, lit primary buttons, smaller centavos on headline figures (`<Money fine>`), blur-in entrances and scroll reveals (`InView`), and page transitions with a touch of depth. All of it respects reduced motion.
+- **Figures** use three sizes: `.num-xl`, `.num-lg` and `.num-md`.
+
+## How the numbers work
+
+- Amounts are stored as integer centavos.
+- Balances are always computed from each wallet's opening balance plus its transactions, never stored. Editing or deleting a transaction can't leave a balance wrong.
+- Credit wallets go negative as you spend. Card shows *available credit*; the used amount counts as a liability.
+- **Planned items** ("Schedule as upcoming") don't touch balances until you press *Paid* / *Received*. Recurring ones then roll to the next due date. They can repeat weekly, every 2 weeks, **twice a month** (the 15th and month end, or any day and 15 days later), monthly or yearly.
+- The **spending cycle** runs from your last payday to the next planned payday, or to month end if none is planned.
+- **Available budget** = cash in non-credit wallets − planned bills and card payments from those wallets due before the cycle ends.
+- **Credit card cycle**: set a statement day and due day on a credit wallet and KeyTwo keeps one planned "pay card" transfer sized to the unpaid statement balance. Payments after the statement shrink it; skipping dismisses it for that statement.
+- **Debt money** (borrowing, lending, repayments recorded in a wallet) and **balance adjustments** change balances but are not counted as income or spending.
+- **Payday forecast**: each spendable wallet's balance is walked forward day by day with every planned bill, card payment, transfer and payday (overdue ones count as today). It warns when a wallet would go below zero or below your warning amount.
+- **Budget periods**: “Per payday” runs from one payday of your main income to the next (falling back to the month without a planned payday). With rollover on, each period's leftover (or overspending) since you turned it on carries forward.
+- **Splits** count each part in its own category; the transaction's amount is the total.
+- **Currencies**: a foreign wallet keeps its own currency (opening balance and each transaction's `native` amount). Every transaction also stores its peso value at the time, which is what income, spending and budgets use; balances and net worth convert at today's rate from Settings.
+- **Loans**: diminishing balance uses the standard fixed-payment formula; add-on charges flat interest on the original amount for the whole term. What's left includes interest.
+- **Card installments** post each month's charge to the card on its date (charges before the plan was added are assumed to be in your history already).
+- **Emergency fund** = cash, bank and e-wallet balances (or the wallets you pick) ÷ average monthly spending over the last three months with spending.
+- **Deleting a wallet** removes its transactions. Transfers with other wallets are folded into those wallets' opening balances, so their balances don't change.
+
+## Your data
+
+- Everything is stored in this browser only. Open tabs stay in sync, and if the browser refuses to save (storage full or blocked) a red banner says so and offers a backup.
+- **Backups** (JSON, schema 4) restore everything except the app lock, receipt photos included. Imports are checked thoroughly (wallet references, dates, amounts, repeat settings, splits, currencies) and older v1/v3 backups are upgraded. Home reminds you when the last backup is more than 14 days old.
+- **Automatic backups** (Chrome and Edge on a computer): pick a folder, ideally one your cloud drive syncs, and KeyTwo saves a backup there a few seconds after each change, one file per day, keeping the last 14 days.
+- **Password-protected backups** use AES-256-GCM with a key from PBKDF2-SHA256 (310,000 rounds). A forgotten password can't be recovered. For automatic backups only a non-extractable key is kept on the device, never the password.
+- **Receipt photos** are shrunk and kept in this browser's IndexedDB, not in localStorage. Photos no transaction uses any more are cleaned up after a day.
+- **Calendar export** (.ics) puts bills, paydays and loan payments in your phone's calendar with reminders, so you're reminded even when KeyTwo is closed. Downloading again updates the same events.
+- **CSV** export is for spreadsheets (with tags, splits and foreign amounts). CSV import reads KeyTwo's own export and most bank / e-wallet statements (Date plus Amount, or Debit/Credit columns), fills categories from your rules and history, skips rows that are already recorded, and previews everything first.
+- The **app lock** keeps people who pick up your device out of the app. It does not encrypt the data in localStorage.
+- Notifications for due bills appear only while the app is open: there is no server to send them otherwise. Use the calendar export for reminders when it's closed.
+
+## Code map
+
+- `src/lib/derive.ts`: all balance, currency, net worth, cycle, budget period and rollover, goal, debt and card-statement math (pure, tested in `derive.test.ts`, `derive.plan.test.ts` and `features.v4.test.ts`)
+- `src/lib/forecast.ts`, `src/lib/loans.ts`, `src/lib/insights.ts`, `src/lib/suggest.ts`, `src/lib/ics.ts`: payday forecast, loan schedules and card installments, insights and emergency fund, payee suggestions and rules, calendar export
+- `src/lib/crypto.ts`, `src/lib/files.ts`, `src/store/autoBackup.ts`: backup encryption, on-device files (receipts, folder handle) and automatic folder backups
+- `src/lib/dates.ts`: recurrence stepping (including twice a month)
+- `src/lib/backup.ts`, `src/lib/csv.ts`: backup validation, CSV parsing and import
+- `src/lib/reports.ts`: report calculations
+- `src/store/useStore.ts`: persisted state (schema v4), actions, migrations and cross-tab sync
+- `public/sw.js`, `public/manifest.webmanifest`: offline support and install; icons come from `python scripts/make-icons.py`
+- `src/components/layout/nav.ts`: sidebar sections; add new screens here
+- `src/lib/themes.ts`: wallet card colours
+- `src/lib/institutions.ts`: Philippine banks, digital banks, e-wallets and card issuers offered in the wallet form
+
+## Provider logos
+
+Logos live in `src/assets/logos/<id>.png` and are bundled with the app, so they work offline and no third party learns which banks a user has. To add a provider, add it to `src/lib/institutions.ts` and run:
+
+```bash
+node scripts/fetch-logos.ts          # downloads logos that are missing
+node scripts/fetch-logos.ts --force  # re-downloads all of them
+```
+
+The script tries the site's favicons and, when `appId` is set, the provider's Philippine App Store icon, then keeps the largest PNG. Providers with no usable logo show a monogram in their brand colour. Check new logos by eye: an icon service can return a placeholder.
+
+The logos are trademarks of their owners and are used only to identify a user's own accounts. Check each brand's guidelines before shipping the app publicly.

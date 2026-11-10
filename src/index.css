@@ -1,0 +1,506 @@
+@import 'tailwindcss';
+
+/*
+ * KeyTwo design tokens: "Evergreen" (the Round 2 look).
+ * Light-mode text colours are tuned to meet WCAG AA (dim >= 3:1, others >= 4.5:1) on every surface.
+ * The highlight / income / expense tokens map onto the Evergreen colours so newer components blend in.
+ */
+@theme inline {
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: var(--k-bg);
+  --color-panel: var(--k-panel);
+  --color-card: var(--k-card);
+  --color-card-2: var(--k-card-2);
+  --color-line: var(--k-line);
+  --color-line-strong: var(--k-line-strong);
+
+  --color-ink: var(--k-ink);
+  --color-muted: var(--k-muted);
+  --color-dim: var(--k-dim);
+
+  --color-accent: var(--k-accent);
+  --color-accent-strong: var(--k-accent-strong);
+  --color-accent-deep: var(--k-accent-deep);
+  --color-accent-soft: var(--k-accent-soft);
+  --color-on-accent: var(--k-on-accent);
+
+  --color-highlight: var(--k-accent);
+  --color-highlight-pill: var(--k-accent);
+  --color-highlight-soft: var(--k-accent-soft);
+  --color-on-highlight: var(--k-on-accent);
+
+  --color-income: var(--k-accent);
+  --color-expense: var(--k-danger);
+
+  --color-good: var(--k-accent);
+  --color-warn: var(--k-warn);
+  --color-danger: var(--k-danger);
+
+  /* Chart series (validated with the dataviz palette script for both themes). */
+  --color-series-income: var(--k-series-income);
+  --color-series-expense: var(--k-series-expense);
+}
+
+/* Motion tokens (mirrored in src/lib/motion.ts). */
+:root {
+  --dur-press: 150ms;
+  --dur-ui: 250ms;
+  --dur-page: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --k-bg: #0f110f;
+  --k-panel: #151815;
+  --k-card: #1b1e1b;
+  --k-card-2: #232723;
+  --k-line: #2b302b;
+  --k-line-strong: #3a403a;
+  --k-ink: #f1f4f1;
+  --k-muted: #a3aba3;
+  --k-dim: #727b72;
+  --k-accent: #6cc04a;
+  --k-accent-strong: #5cb03a;
+  --k-accent-deep: #2d6e22;
+  --k-accent-soft: #6cc04a1f;
+  --k-on-accent: #0d1a0a;
+  --k-warn: #f2b33d;
+  --k-danger: #f0605a;
+  --k-series-income: #4e9c30;
+  --k-series-expense: #8b7cf6;
+  --k-focus: #9be07a;
+  --k-shadow: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -18px rgb(0 0 0 / 0.8);
+  --k-shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 20px 40px -18px rgb(0 0 0 / 0.9);
+  --k-glow: rgb(108 192 74 / 0.1);
+  --k-overlay: rgb(0 0 0 / 0.6);
+  --k-chip: rgb(0 0 0 / 0.45);
+  --k-glass: rgb(26 29 26 / 0.66);
+  --k-glass-strong: rgb(24 27 24 / 0.86);
+  --k-glass-solid: #1b1e1b;
+  --k-edge-1: rgb(255 255 255 / 0.16);
+  --k-edge-2: rgb(255 255 255 / 0.03);
+  --k-edge-3: rgb(108 192 74 / 0.22);
+  --k-mesh-1: rgb(76 160 52 / 0.3);
+  --k-mesh-2: rgb(20 120 110 / 0.22);
+  --k-mesh-3: rgb(124 92 224 / 0.16);
+  --k-grain: 0.05;
+  --k-spot: rgb(150 220 120 / 0.07);
+  --k-spot-edge: rgb(170 235 140 / 0.55);
+  --k-btn-sheen: rgb(255 255 255 / 0.2);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --k-bg: #f3f5f1;
+  --k-panel: #ffffff;
+  --k-card: #ffffff;
+  --k-card-2: #eef1eb;
+  --k-line: #e1e6dd;
+  --k-line-strong: #cbd3c6;
+  --k-ink: #142014;
+  --k-muted: #566156;
+  --k-dim: #737d72;
+  --k-accent: #287a1a;
+  --k-accent-strong: #216815;
+  --k-accent-deep: #2d6e22;
+  --k-accent-soft: #2f8a1f1a;
+  --k-on-accent: #ffffff;
+  --k-warn: #b97a0c;
+  --k-danger: #bf322c;
+  --k-series-income: #2f8a1f;
+  --k-series-expense: #7c5ce0;
+  --k-focus: #1f5f14;
+  /* Stronger edges + shadows so panels separate from the pale background. */
+  --k-shadow: 0 0 0 1px rgb(20 32 20 / 0.04), 0 1px 2px rgb(20 32 20 / 0.07), 0 12px 30px -16px rgb(20 32 20 / 0.24);
+  --k-shadow-lift: 0 0 0 1px rgb(20 32 20 / 0.05), 0 2px 4px rgb(20 32 20 / 0.07), 0 24px 44px -18px rgb(20 32 20 / 0.32);
+  --k-glow: rgb(47 138 31 / 0.08);
+  --k-overlay: rgb(15 20 15 / 0.45);
+  --k-chip: rgb(0 0 0 / 0.35);
+  --k-glass: rgb(255 255 255 / 0.74);
+  --k-glass-strong: rgb(255 255 255 / 0.9);
+  --k-glass-solid: #ffffff;
+  --k-edge-1: rgb(255 255 255 / 0.95);
+  --k-edge-2: rgb(20 32 20 / 0.14);
+  --k-edge-3: rgb(47 138 31 / 0.28);
+  --k-mesh-1: rgb(120 200 90 / 0.3);
+  --k-mesh-2: rgb(90 190 200 / 0.22);
+  --k-mesh-3: rgb(160 130 240 / 0.18);
+  --k-grain: 0.06;
+  --k-spot: rgb(47 138 31 / 0.06);
+  --k-spot-edge: rgb(47 138 31 / 0.45);
+  --k-btn-sheen: rgb(255 255 255 / 0.22);
+}
+
+@layer base {
+  html {
+    /* Inter: single-storey a and contextual alternates read a little calmer and more refined. */
+    font-feature-settings: 'cv11' 1, 'calt' 1;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--k-accent) 30%, transparent);
+  }
+  /* A whisper of film grain behind everything, so flat areas don't look digital-flat. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--k-grain);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    background-image:
+      radial-gradient(900px 420px at 12% -8%, var(--k-glow), transparent 70%),
+      radial-gradient(700px 380px at 95% -10%, var(--k-glow), transparent 70%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.012em;
+    word-spacing: 0.04em;
+  }
+  h1 {
+    letter-spacing: -0.022em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--k-focus);
+    outline-offset: 2px;
+  }
+  :root[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+  }
+  select option {
+    background: var(--color-card);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* Frosted glass panel with a soft gradient edge (padding-box fill + border-box gradient). */
+  .panel {
+    @apply rounded-2xl;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--k-glass), var(--k-glass)) padding-box,
+      linear-gradient(140deg, var(--k-edge-1), var(--k-edge-2) 45%, var(--k-edge-3)) border-box;
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: var(--k-shadow);
+  }
+  /* Phones / touch: backdrop blur over a moving background is expensive on mid-range devices,
+     so panels become solid tinted surfaces (visually almost identical). */
+  @media (max-width: 767px), (pointer: coarse) {
+    .panel {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background:
+        linear-gradient(var(--k-glass-solid), var(--k-glass-solid)) padding-box,
+        linear-gradient(140deg, var(--k-edge-1), var(--k-edge-2) 45%, var(--k-edge-3)) border-box;
+    }
+  }
+  .glass-strong {
+    background:
+      linear-gradient(var(--k-glass-strong), var(--k-glass-strong)) padding-box,
+      linear-gradient(140deg, var(--k-edge-1), var(--k-edge-2) 45%, var(--k-edge-3)) border-box;
+  }
+  .panel-hover {
+    transition:
+      box-shadow var(--dur-ui) var(--ease-out),
+      transform var(--dur-ui) var(--ease-out);
+  }
+  .panel-hover:hover {
+    box-shadow: var(--k-shadow-lift);
+  }
+  /*
+   * Cursor spotlight (mouse only): a soft glow follows the pointer across a panel and lights up the
+   * edge nearest to it. --mx/--my are set by useSpotlight(); positioned utilities (fixed, absolute) still win.
+   */
+  @media (hover: hover) and (pointer: fine) {
+    .panel {
+      position: relative;
+      isolation: isolate;
+    }
+    .panel::after,
+    .panel::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s var(--ease-out);
+    }
+    .panel::after {
+      z-index: -1;
+      background: radial-gradient(560px circle at var(--mx, 50%) var(--my, -300px), var(--k-spot), transparent 45%);
+    }
+    .panel::before {
+      padding: 1px;
+      background: radial-gradient(280px circle at var(--mx, 50%) var(--my, -300px), var(--k-spot-edge), transparent 65%);
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+    .panel:hover::after,
+    .panel:hover::before {
+      opacity: 1;
+    }
+  }
+  /* Primary buttons: a lit top edge and a small lift on hover. */
+  .btn-primary {
+    background-image: linear-gradient(180deg, var(--k-btn-sheen), transparent 60%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.25),
+      0 6px 18px -8px var(--color-accent);
+  }
+  .btn-primary:hover {
+    translate: 0 -1px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 14px 30px -12px var(--color-accent);
+  }
+  /* Centavos in headline figures: smaller and softer, like a price tag. */
+  .fine-decimals {
+    font-size: 0.58em;
+    font-weight: 600;
+    opacity: 0.6;
+    margin-left: 0.03em;
+    letter-spacing: 0;
+  }
+  /* Card art: film grain */
+  .grain::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.22;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  /* Holographic strip on credit cards; shifts hue while hovered. */
+  .holo {
+    background: linear-gradient(105deg, #ff9ad5, #a2f0ff 25%, #c8ffb0 50%, #ffe39a 75%, #ff9ad5);
+    background-size: 200% 100%;
+    mix-blend-mode: soft-light;
+    animation: holo 6s linear infinite;
+  }
+  .press {
+    transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  .label-caps {
+    @apply text-[11px] font-semibold tracking-[0.12em] text-muted uppercase;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-card-2 px-3 py-2.5 text-sm text-ink transition-colors placeholder:text-dim focus:border-accent focus:outline-none;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .figure {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.012em;
+    word-spacing: 0.06em;
+  }
+  /* Figure scale: exactly three steps. */
+  .num-xl {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.75rem, 1.45rem + 1vw, 2rem);
+    line-height: 1.1;
+  }
+  .num-lg {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
+    line-height: 1.2;
+  }
+  .num-md {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+  .chip-dark {
+    background: var(--k-chip);
+  }
+  /* Slow light sweep across the green balance banners. */
+  .sheen {
+    position: relative;
+    isolation: isolate;
+  }
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.14) 45%, transparent 60%);
+    background-size: 250% 100%;
+    animation: sheen 7s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .skeleton {
+    @apply rounded-xl bg-card-2;
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.06), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+  :root[data-theme='light'] .skeleton {
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
+  }
+}
+
+@keyframes sheen {
+  0%,
+  35% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes mesh-a {
+  from {
+    transform: translate(-8%, -10%);
+  }
+  to {
+    transform: translate(8%, 6%);
+  }
+}
+@keyframes mesh-b {
+  from {
+    transform: translate(6%, 0%);
+  }
+  to {
+    transform: translate(-8%, 10%);
+  }
+}
+@keyframes mesh-c {
+  from {
+    transform: translate(-6%, 6%);
+  }
+  to {
+    transform: translate(6%, -6%);
+  }
+}
+
+@keyframes holo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- View transitions between pages ---------- */
+::view-transition-group(*) {
+  animation-duration: var(--dur-page);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-page);
+  animation-timing-function: var(--ease-out);
+}
+:root[data-nav-dir='forward']::view-transition-old(root) {
+  animation-name: vt-out-left;
+}
+:root[data-nav-dir='forward']::view-transition-new(root) {
+  animation-name: vt-in-right;
+}
+:root[data-nav-dir='back']::view-transition-old(root) {
+  animation-name: vt-out-right;
+}
+:root[data-nav-dir='back']::view-transition-new(root) {
+  animation-name: vt-in-left;
+}
+/* Pages glide with a touch of depth: slight scale and blur on the way in and out. */
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+    filter: blur(3px);
+  }
+}
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.985);
+    filter: blur(3px);
+  }
+}
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px) scale(0.985);
+    filter: blur(3px);
+  }
+}
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+    filter: blur(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Thin scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
