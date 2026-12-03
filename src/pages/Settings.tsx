@@ -7,6 +7,8 @@ import { BackupSection } from '../components/settings/BackupSection'
 import { CategoryManager } from '../components/settings/CategoryManager'
 import { CalendarExport, FavoritesManager, LowBalanceSetting, RatesSettings, RulesManager } from '../components/settings/MoreSettings'
 import { SecuritySection } from '../components/settings/SecuritySection'
+import { SyncSection } from '../components/settings/SyncSection'
+import { canHostSync, canJoinSync } from '../lib/lanSync'
 import { Button } from '../components/ui/Button'
 import { Switch } from '../components/ui/Switch'
 import { promptInstall, useInstallPrompt } from '../lib/pwa'
@@ -87,6 +89,12 @@ export function Settings() {
             </div>
           </div>
         </Section>
+
+        {(canHostSync() || canJoinSync()) && (
+          <Section title={canHostSync() ? 'Sync with your phone' : 'Sync with your computer'}>
+            <SyncSection />
+          </Section>
+        )}
 
         <Section title="Backups & data">
           <BackupSection />

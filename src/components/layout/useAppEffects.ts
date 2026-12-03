@@ -5,7 +5,7 @@ import { formatPeso } from '../../lib/money'
 import { readPref, writePref } from '../../lib/prefs'
 import { showNotification } from '../../lib/pwa'
 import { billsDue } from '../../lib/reminders'
-import { listenForNativeShares } from '../../lib/native'
+import { isDesktopApp, isNativeApp, listenForNativeShares } from '../../lib/native'
 import { useStore } from '../../store/useStore'
 import { txTitle } from '../transactions/TransactionRow'
 
@@ -58,6 +58,8 @@ export function useAppEffects() {
     // Shared from another app (see lib/share): only then load the message parser.
     if (new URLSearchParams(location.search).has('share')) void import('../../lib/share').then((m) => m.takeSharedContent())
     void listenForNativeShares()
+    // Wi-Fi sync between the desktop and phone apps (not used on the website).
+    if (isNativeApp() || isDesktopApp()) void import('../../lib/lanSync').then((m) => m.startLanSync())
     const tidy = setTimeout(tidyReceipts, 15_000)
     // Coming back to the app (or past midnight) re-checks statements and notifications.
     const onVisible = () => {

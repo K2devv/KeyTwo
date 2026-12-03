@@ -206,7 +206,7 @@ export function HomeReminders() {
         {showBackup && (
           <Card key="backup" icon={<DatabaseBackup size={18} />} tone="info" onClose={snooze} closeLabel="Remind me in a week">
             <div className="flex flex-wrap items-center gap-3">
-              <p className="min-w-0 flex-1">
+              <p className="min-w-[13rem] flex-1">
                 <span className="font-semibold">{backupDays === null ? "You haven't backed up yet." : `Last backup was ${backupDays} days ago.`}</span>{' '}
                 <span className="text-muted">Your data lives only in this browser. Clearing it or losing the phone erases everything.</span>
               </p>

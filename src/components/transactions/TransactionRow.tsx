@@ -259,7 +259,8 @@ export function TransactionRow({ tx, showWallet = true, walletContext, index = 0
               type="button"
               onClick={skip}
               whileTap={{ scale: 0.85, x: 3 }}
-              className="grid size-8 place-items-center rounded-lg text-muted hover:bg-card-2 hover:text-ink"
+              // On phones Skip lives in the long-press menu, so the name has room.
+              className="hidden size-8 place-items-center rounded-lg text-muted hover:bg-card-2 hover:text-ink sm:grid"
               aria-label={tx.planned.recurrence === 'once' ? 'Dismiss' : 'Skip to next due date'}
               title={tx.planned.recurrence === 'once' ? 'Dismiss' : 'Skip to next due date'}
             >

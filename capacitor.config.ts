@@ -9,8 +9,9 @@ const config: CapacitorConfig = {
   appName: 'KeyTwo',
   webDir: 'dist',
   android: {
-    // The app's pages are served from https://localhost inside the app, like a secure website.
-    allowMixedContent: false,
+    // Pages are served from https://localhost inside the app. Wi-Fi sync talks to the desktop app over
+    // plain HTTP on the home network (its messages are end-to-end encrypted), so allow that.
+    allowMixedContent: true,
   },
 }
 

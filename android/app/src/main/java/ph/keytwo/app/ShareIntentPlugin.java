@@ -1,6 +1,8 @@
 package ph.keytwo.app;
 
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.net.Uri;
 import android.util.Base64;
 import com.getcapacitor.JSObject;
@@ -10,6 +12,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 /**
  * "Share to KeyTwo" from the Android share sheet (a bank text, an e-receipt, a receipt photo).
@@ -59,6 +63,23 @@ public class ShareIntentPlugin extends Plugin {
                     result.put("mimeType", type);
                 }
             }
+        }
+        call.resolve(result);
+    }
+
+    /**
+     * Android 17 asks the user before an app can reach other devices on the home network, which Wi-Fi
+     * sync with the desktop app needs. Shows that prompt once; does nothing on older Android.
+     */
+    @PluginMethod
+    public void requestLocalNetwork(PluginCall call) {
+        String permission = "android.permission.ACCESS_LOCAL_NETWORK";
+        JSObject result = new JSObject();
+        if (Build.VERSION.SDK_INT >= 37 && ContextCompat.checkSelfPermission(getContext(), permission) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(getActivity(), new String[] { permission }, 4711);
+            result.put("requested", true);
+        } else {
+            result.put("requested", false);
         }
         call.resolve(result);
     }

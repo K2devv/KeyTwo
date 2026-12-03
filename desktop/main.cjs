@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
+const { startSyncServer } = require('./sync-server.cjs')
 
 const SCHEME = 'app'
 const HOST = 'keytwo'
@@ -46,7 +47,7 @@ function createWindow() {
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'icon.png'),
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true, preload: path.join(__dirname, 'preload.cjs') },
   })
   win.once('ready-to-show', () => win.show())
 
@@ -84,6 +85,7 @@ app.whenReady().then(() => {
   )
   serveDist()
   createWindow()
+  startSyncServer(() => win)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

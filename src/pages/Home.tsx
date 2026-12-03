@@ -127,7 +127,7 @@ export function Home() {
         </StaggerItem>
         <StaggerItem>
           <StatCard
-            label="Next due date"
+            label="Next bill"
             icon={Receipt}
             iconClass="bg-orange-500/15 text-orange-500"
             to="/transactions?view=upcoming"

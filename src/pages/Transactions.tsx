@@ -183,8 +183,8 @@ export function Transactions() {
           <RowMenuHint />
 
           <div className="panel overflow-hidden p-3 sm:p-4">
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(5,1fr)]">
-              <label className="relative block">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-[2fr_repeat(5,1fr)]">
+              <label className="relative col-span-2 block sm:col-span-3 xl:col-span-1">
                 <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-dim" />
                 <input className="field pl-9" placeholder="Search payee, note, wallet, amount…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
               </label>
@@ -218,7 +218,7 @@ export function Transactions() {
                   </option>
                 ))}
               </select>
-              <select className="field" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" disabled={view === 'upcoming'}>
+              <select className="field col-span-2 sm:col-span-1" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month" disabled={view === 'upcoming'}>
                 <option value="all">All time</option>
                 <option value="custom">Date range…</option>
                 {months.map((m) => (

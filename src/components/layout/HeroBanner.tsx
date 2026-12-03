@@ -66,7 +66,7 @@ export function HeroBanner() {
             {LINES[getDayOfYear(now) % LINES.length]}
           </motion.p>
         </motion.div>
-        <motion.div className="flex items-center gap-2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35, ...GENTLE }}>
+        <motion.div className="hidden items-center gap-2 sm:flex" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35, ...GENTLE }}>
           <TLink
             to="/settings"
             aria-label="Settings"
