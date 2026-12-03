@@ -1,0 +1,6 @@
+# Not part of the website: keep these out of Vercel uploads.
+android
+.claude
+.github
+.env*
+dist
