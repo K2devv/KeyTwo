@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
+  "description": "KeyTwo personal finance",
+  "author": "KeyTwo",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -12,7 +15,9 @@
     "typecheck": "tsc -b && tsc -p tsconfig.api.json",
     "check": "npm run lint && npm run typecheck && npm test",
     "android:sync": "npm run build && cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "desktop": "npm run build && electron .",
+    "desktop:build": "npm run build && electron-builder"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -42,11 +47,56 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "jsdom": "^31.0.0",
     "oxlint": "^1.93.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
+  },
+  "build": {
+    "appId": "ph.keytwo.desktop",
+    "productName": "KeyTwo",
+    "copyright": "KeyTwo",
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/main.cjs",
+      "desktop/icon.png",
+      "package.json",
+      "!node_modules/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "desktop/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "KeyTwo-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.finance",
+      "icon": "desktop/icon.png",
+      "artifactName": "KeyTwo-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Finance",
+      "icon": "desktop/icon.png",
+      "artifactName": "KeyTwo-${version}.${ext}"
+    }
   }
 }

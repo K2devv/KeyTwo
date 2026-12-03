@@ -1,0 +1,45 @@
+name: Desktop app
+
+# Builds the KeyTwo desktop app for Windows (installer), macOS (.dmg) and Linux (.AppImage).
+# Run it from the Actions tab ("Run workflow") or by pushing to main, then download the files from
+# the run's "Artifacts" section. The apps are unsigned, so Windows and macOS warn on first open.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            files: release/*.exe
+          - os: macos-latest
+            target: --mac
+            files: release/*.dmg
+          - os: ubuntu-latest
+            target: --linux
+            files: release/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the web app
+        run: npm run build
+        env:
+          VITE_COACH_URL: ${{ vars.COACH_URL }}
+      - name: Package the desktop app
+        run: npx electron-builder ${{ matrix.target }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyTwo-desktop-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error

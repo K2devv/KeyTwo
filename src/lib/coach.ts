@@ -1,3 +1,5 @@
+import { isDesktopApp, isNativeApp } from './native'
+
 /**
  * Talking to KeyTwo Coach (api/coach.ts). Coach is off until the user turns it on on this device;
  * only then is the finance snapshot (lib/coachSummary) sent with each question.
@@ -6,8 +8,11 @@
 const ON_KEY = 'keytwo-coach-on'
 const CODE_KEY = 'keytwo-coach-code'
 
-/** The web app calls its own /api/coach. The Android app sets VITE_COACH_URL to the deployed site's URL. */
-export const COACH_URL = import.meta.env.VITE_COACH_URL || '/api/coach'
+/** The live site's Coach, used by the Android and desktop apps (they have no server of their own). */
+const LIVE_COACH = 'https://keytwo.vercel.app/api/coach'
+
+/** The website calls its own /api/coach; the apps call the live site's. VITE_COACH_URL overrides both. */
+export const coachUrl = () => import.meta.env.VITE_COACH_URL || (isNativeApp() || isDesktopApp() ? LIVE_COACH : '/api/coach')
 
 /** A failed Coach request; `status` is the HTTP status (401 means a missing or wrong access code). */
 export class CoachError extends Error {
@@ -49,7 +54,7 @@ export const setCoachCode = (code: string) => write(CODE_KEY, code.trim())
 export async function askCoach(messages: CoachTurn[], summary: string, onText: (text: string) => void, signal?: AbortSignal): Promise<void> {
   let res: Response
   try {
-    res = await fetch(COACH_URL, {
+    res = await fetch(coachUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(coachCode() ? { 'x-coach-code': coachCode() } : {}) },
       body: JSON.stringify({ summary, messages }),

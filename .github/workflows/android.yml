@@ -4,8 +4,8 @@ name: Android app
 # needed on your PC. Run it from the Actions tab ("Run workflow") or by pushing to main; download
 # the APK from the run's "Artifacts" section.
 #
-# Coach in the app calls your deployed site. Set its URL once in
-# Settings → Secrets and variables → Actions → Variables: COACH_URL = https://<your-site>/api/coach
+# Coach in the app calls https://keytwo.vercel.app/api/coach. To use another server, set the
+# repository variable COACH_URL (Settings → Secrets and variables → Actions → Variables).
 
 on:
   workflow_dispatch:

@@ -1,6 +1,6 @@
 # KeyTwo — personal finance coach
 
-A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline. There is also an **Android app** (same code, see below) and an optional AI **Coach**, the one part that goes online and only after you turn it on.
+A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline. There are also **Android and desktop apps** (same code, see below) and an optional AI **Coach**, the one part that goes online and only after you turn it on.
 
 ## Run it
 
@@ -13,11 +13,17 @@ npm run check    # lint + type-check + tests, as CI runs them
 npm run build    # type-check + production build into dist/
 npm run preview  # serve dist/ (the offline service worker only runs in this production build)
 npm run android:sync  # build and copy into android/ (then `npm run android:open` for Android Studio)
+npm run desktop       # build and open the desktop app
+npm run desktop:build # build the installer for this computer into release/
 ```
 
 ### Android app
 
 `android/` is a Capacitor project that wraps the same web build. You don't need Android Studio: the **Android app** workflow (`.github/workflows/android.yml`) builds an installable APK on GitHub. Run it from the Actions tab and download `KeyTwo-android` from the run's Artifacts, then open the APK on your phone (allow installing from your browser or Files app when asked). In the app, KeyTwo shows up in the share sheet for texts and images.
+
+### Desktop app
+
+`desktop/main.cjs` is an Electron app that shows the same build from its own `app://keytwo` address, so its data is separate from the browser's. The **Desktop app** workflow (`.github/workflows/desktop.yml`) builds a Windows installer, a macOS .dmg and a Linux AppImage; download them from the run's Artifacts. They aren't code-signed, so Windows shows "Windows protected your PC" (choose *More info* → *Run anyway*) and macOS needs right-click → *Open* the first time.
 
 ### Coach (optional)
 
@@ -26,7 +32,7 @@ Coach is a Vercel function (`api/coach.ts`) that asks Claude. It stays off on ea
 - `ANTHROPIC_API_KEY`: your Claude API key (console.anthropic.com).
 - `COACH_ACCESS_CODE` (recommended): any passphrase. The app asks for it once, so strangers can't use your API credit.
 
-For the Android app, also set the repository variable `COACH_URL` (GitHub → Settings → Secrets and variables → Actions → Variables) to `https://<your-site>/api/coach`.
+The Android and desktop apps call `https://keytwo.vercel.app/api/coach`. To point them at another server, set the repository variable `COACH_URL` (GitHub → Settings → Secrets and variables → Actions → Variables) before building.
 
 ## Screens
 
@@ -109,6 +115,7 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - `src/lib/payroll.ts`: Philippine payslip deductions, withholding tax, 13th month and bonus split (2025 rates)
 - `src/lib/coachSummary.ts`, `src/lib/coach.ts`, `api/coach.ts`: Coach's finance snapshot, client and server
 - `src/lib/native.ts`, `capacitor.config.ts`, `android/`: the Android app and its share-sheet plugin
+- `desktop/`: the desktop app (Electron); packaging settings are under `build` in `package.json`
 - `src/store/useStore.ts`: persisted state (schema v4), actions, migrations and cross-tab sync
 - `public/sw.js`, `public/manifest.webmanifest`: offline support and install; icons come from `python scripts/make-icons.py`
 - `src/components/layout/nav.ts`: sidebar sections; add new screens here

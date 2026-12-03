@@ -1,6 +1,6 @@
 /**
- * The Android app (Capacitor, see capacitor.config.ts and android/). The web build is the same; these
- * helpers switch on the few things that differ inside the app.
+ * The Android app (Capacitor, see capacitor.config.ts and android/) and the desktop app (Electron, see
+ * desktop/). The web build is the same; these helpers switch on the few things that differ in the apps.
  */
 
 interface CapacitorGlobal {
@@ -11,6 +11,11 @@ interface CapacitorGlobal {
 export function isNativeApp(): boolean {
   if (typeof window === 'undefined') return false
   return !!(window as Window & { Capacitor?: CapacitorGlobal }).Capacitor?.isNativePlatform?.()
+}
+
+/** True inside the desktop app (Electron, see desktop/main.cjs). */
+export function isDesktopApp(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron/')
 }
 
 interface SharedPayload {

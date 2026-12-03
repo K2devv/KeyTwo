@@ -4,3 +4,5 @@ android
 .github
 .env*
 dist
+desktop
+release
