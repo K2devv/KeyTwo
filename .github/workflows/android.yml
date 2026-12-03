@@ -4,8 +4,6 @@ name: Android app
 # needed on your PC. Run it from the Actions tab ("Run workflow") or by pushing to main; download
 # the APK from the run's "Artifacts" section.
 #
-# Coach in the app calls https://keytwo.vercel.app/api/coach. To use another server, set the
-# repository variable COACH_URL (Settings → Secrets and variables → Actions → Variables).
 
 on:
   workflow_dispatch:
@@ -30,8 +28,6 @@ jobs:
       - run: npm ci
       - name: Build the web app
         run: npm run build
-        env:
-          VITE_COACH_URL: ${{ vars.COACH_URL }}
       - name: Copy it into the Android project
         run: npx cap sync android
 

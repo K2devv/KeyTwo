@@ -1,6 +1,6 @@
 # KeyTwo — personal finance coach
 
-A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline. There are also **Android and desktop apps** (same code, see below) and an optional AI **Coach**, the one part that goes online and only after you turn it on.
+A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline. There are also **Android and desktop apps** (same code, see below) and a free, on-device **Coach** that answers money questions.
 
 ## Run it
 
@@ -25,14 +25,6 @@ npm run desktop:build # build the installer for this computer into release/
 
 `desktop/main.cjs` is an Electron app that shows the same build from its own `app://keytwo` address, so its data is separate from the browser's. The **Desktop app** workflow (`.github/workflows/desktop.yml`) builds a Windows installer, a macOS .dmg and a Linux AppImage; download them from the run's Artifacts. They aren't code-signed, so Windows shows "Windows protected your PC" (choose *More info* → *Run anyway*) and macOS needs right-click → *Open* the first time.
 
-### Coach (optional)
-
-Coach is a Vercel function (`api/coach.ts`) that asks Claude. It stays off on each device until the user turns it on from the Coach page, which also shows exactly what is sent. To make it work on your deployment, set these in Vercel → Project → Settings → Environment Variables, then redeploy:
-
-- `ANTHROPIC_API_KEY`: your Claude API key (console.anthropic.com).
-- `COACH_ACCESS_CODE` (recommended): any passphrase. The app asks for it once, so strangers can't use your API credit.
-
-The Android and desktop apps call `https://keytwo.vercel.app/api/coach`. To point them at another server, set the repository variable `COACH_URL` (GitHub → Settings → Secrets and variables → Actions → Variables) before building.
 
 ## Screens
 
@@ -43,7 +35,7 @@ The Android and desktop apps call `https://keytwo.vercel.app/api/coach`. To poin
 - **Income**: the **payslip estimate** (SSS, PhilHealth, Pag-IBIG and withholding tax from a monthly salary, with one tap to schedule the pay), the **13th month** planner (tax-free up to ₱90,000, with a suggested split into emergency fund, debts, goals and spending), paydays, income by source, history.
 - **Plan**: **budgets** per category, monthly or **per pay cycle**, with optional **rollover** (warnings at 80% and when over); the **emergency fund** meter and **savings goals** (linked to a wallet or tracked by hand, with a per-payday amount to set aside); **debts & loans** (*utang*) both ways with partial repayments, **loans with interest** (diminishing or add-on, with the full payment schedule) and **card installments**.
 - **Reports**: **net worth over time** (1 year, 3 years or all, with a table view), month vs month by category, a year view, **spending by tag**, top payees and a six-month category trend.
-- **Coach**: ask about your money in your own words (“Can I afford this?”, “Will I make it to payday?”). Off until you turn it on.
+- **Coach**: ask about your money in your own words, English or Taglish (“Can I afford ₱15,000?”, “aabot ba hanggang sahod?”, “how should I split my 13th month?”). It answers on the device from your own numbers (pay cycle, budgets, bills, emergency fund, debts, goals) with a verdict, the figures behind it and a tip. Free, offline, nothing sent anywhere.
 - **Settings**: name, theme, hide balances, **app lock** (PIN, plus fingerprint / face unlock where the device supports it), **automatic backups** to a folder, password-protected backup and restore, **CSV export and import**, bill notifications, **calendar export**, low-balance warning, install the app, **categories** and **auto-category rules**, favourites, exchange rates, demo data, reset.
 
 ## Interactions
@@ -95,7 +87,6 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - **Backups** (JSON, schema 4) restore everything except the app lock, receipt photos included. Imports are checked thoroughly (wallet references, dates, amounts, repeat settings, splits, currencies) and older v1/v3 backups are upgraded. Home reminds you when the last backup is more than 14 days old.
 - **Automatic backups** (Chrome and Edge on a computer): pick a folder, ideally one your cloud drive syncs, and KeyTwo saves a backup there a few seconds after each change, one file per day, keeping the last 14 days.
 - **Using two computers**: pick the same synced folder on both. When the other computer saved newer data, KeyTwo stops backing up and asks whether to load it or keep this device's, so neither copy silently overwrites the other.
-- **Coach** (only once turned on) sends a text summary of your finances to the app's server and Claude with each question: balances, this pay cycle, the next 30 days of bills, monthly totals, spending by category, budgets, goals and debts. It never sends individual transactions, notes, receipt photos or the names of people in debts, and nothing is stored on the server.
 - **Password-protected backups** use AES-256-GCM with a key from PBKDF2-SHA256 (310,000 rounds). A forgotten password can't be recovered. For automatic backups only a non-extractable key is kept on the device, never the password.
 - **Receipt photos** are shrunk and kept in this browser's IndexedDB, not in localStorage. Photos no transaction uses any more are cleaned up after a day.
 - **Calendar export** (.ics) puts bills, paydays and loan payments in your phone's calendar with reminders, so you're reminded even when KeyTwo is closed. Downloading again updates the same events.
@@ -113,7 +104,7 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - `src/lib/reports.ts`: report calculations, including net worth history
 - `src/lib/parseMessage.ts`, `src/lib/share.ts`: reading bank texts, and the share target
 - `src/lib/payroll.ts`: Philippine payslip deductions, withholding tax, 13th month and bonus split (2025 rates)
-- `src/lib/coachSummary.ts`, `src/lib/coach.ts`, `api/coach.ts`: Coach's finance snapshot, client and server
+- `src/lib/coachEngine.ts`: Coach (topic detection, amount parsing and the answers; tested in `coachEngine.test.ts`)
 - `src/lib/native.ts`, `capacitor.config.ts`, `android/`: the Android app and its share-sheet plugin
 - `desktop/`: the desktop app (Electron); packaging settings are under `build` in `package.json`
 - `src/store/useStore.ts`: persisted state (schema v4), actions, migrations and cross-tab sync
