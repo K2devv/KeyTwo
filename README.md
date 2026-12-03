@@ -1,6 +1,6 @@
 # KeyTwo — personal finance coach
 
-A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline.
+A dark, card-based personal finance dashboard in Philippine pesos (₱). Runs entirely in the browser: no account, no server. Data is saved in this browser's localStorage, and the app installs and works offline. There is also an **Android app** (same code, see below) and an optional AI **Coach**, the one part that goes online and only after you turn it on.
 
 ## Run it
 
@@ -12,7 +12,21 @@ npm run lint     # oxlint
 npm run check    # lint + type-check + tests, as CI runs them
 npm run build    # type-check + production build into dist/
 npm run preview  # serve dist/ (the offline service worker only runs in this production build)
+npm run android:sync  # build and copy into android/ (then `npm run android:open` for Android Studio)
 ```
+
+### Android app
+
+`android/` is a Capacitor project that wraps the same web build. You don't need Android Studio: the **Android app** workflow (`.github/workflows/android.yml`) builds an installable APK on GitHub. Run it from the Actions tab and download `KeyTwo-android` from the run's Artifacts, then open the APK on your phone (allow installing from your browser or Files app when asked). In the app, KeyTwo shows up in the share sheet for texts and images.
+
+### Coach (optional)
+
+Coach is a Vercel function (`api/coach.ts`) that asks Claude. It stays off on each device until the user turns it on from the Coach page, which also shows exactly what is sent. To make it work on your deployment, set these in Vercel → Project → Settings → Environment Variables, then redeploy:
+
+- `ANTHROPIC_API_KEY`: your Claude API key (console.anthropic.com).
+- `COACH_ACCESS_CODE` (recommended): any passphrase. The app asks for it once, so strangers can't use your API credit.
+
+For the Android app, also set the repository variable `COACH_URL` (GitHub → Settings → Secrets and variables → Actions → Variables) to `https://<your-site>/api/coach`.
 
 ## Screens
 
@@ -20,9 +34,10 @@ npm run preview  # serve dist/ (the offline service worker only runs in this pro
 - **Wallets**: net worth (assets − liabilities), wallet cards (hold to drag and reorder), grid/list view, filter, archive. Each card shows its type (Bank account, Debit card, Credit card, E-wallet, Cash, Investment, Asset) and, when chosen, the bank / e-wallet / card issuer's logo. Wallets can hold **another currency** (USD, JPY, AED…) and show their peso value.
 - **Wallet detail**: one wallet's balance, monthly in/out, upcoming items and history. **Check balance** records the difference from your bank app as an adjustment; investments and assets get **Update value** and, for time deposits, the estimated value at maturity. Credit cards with a billing cycle also show the last statement balance, what is still due and installments still to be billed.
 - **Transactions**: History, Upcoming and **Calendar** tabs, with search (payee, note, wallet, amount or #tag), filters (including tag and a custom date range) and **Select** for editing many at once (category, wallet, tag, delete, with one Undo).
-- **Income**: paydays, income by source, history.
+- **Income**: the **payslip estimate** (SSS, PhilHealth, Pag-IBIG and withholding tax from a monthly salary, with one tap to schedule the pay), the **13th month** planner (tax-free up to ₱90,000, with a suggested split into emergency fund, debts, goals and spending), paydays, income by source, history.
 - **Plan**: **budgets** per category, monthly or **per pay cycle**, with optional **rollover** (warnings at 80% and when over); the **emergency fund** meter and **savings goals** (linked to a wallet or tracked by hand, with a per-payday amount to set aside); **debts & loans** (*utang*) both ways with partial repayments, **loans with interest** (diminishing or add-on, with the full payment schedule) and **card installments**.
-- **Reports**: month vs month by category, a year view, **spending by tag**, top payees and a six-month category trend.
+- **Reports**: **net worth over time** (1 year, 3 years or all, with a table view), month vs month by category, a year view, **spending by tag**, top payees and a six-month category trend.
+- **Coach**: ask about your money in your own words (“Can I afford this?”, “Will I make it to payday?”). Off until you turn it on.
 - **Settings**: name, theme, hide balances, **app lock** (PIN, plus fingerprint / face unlock where the device supports it), **automatic backups** to a folder, password-protected backup and restore, **CSV export and import**, bill notifications, **calendar export**, low-balance warning, install the app, **categories** and **auto-category rules**, favourites, exchange rates, demo data, reset.
 
 ## Interactions
@@ -34,6 +49,8 @@ npm run preview  # serve dist/ (the offline service worker only runs in this pro
 - **Undo** appears on every delete, archive, skip and CSV import.
 - **The Add form** suggests payees you've used before and fills their usual category (your auto-category rules come first). It can split one receipt across categories, split a bill with friends (their shares become money they owe you), add tags and receipt photos, note a foreign-currency receipt and save the entry as a favourite.
 - **Mark paid** opens a short form so a bill that varies (electricity, water, a card payment) can be recorded with the amount, date and wallet actually used. Future occurrences keep the planned amount.
+- **Paste a bank text**: in the Add form, *Paste a bank or e-wallet text* reads an SMS or e-mail (GCash, Maya, BDO, BPI and the like) and fills in the amount, type, payee, wallet, date, category and reference number, and warns about declined payments.
+- **Share to KeyTwo**: share a bank text or a receipt photo from another app (installed web app on Android, or the Android app) and the Add form opens already filled in.
 - Everything respects the OS "reduce motion" setting.
 
 ## Design system ("Evergreen")
@@ -71,6 +88,8 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - Everything is stored in this browser only. Open tabs stay in sync, and if the browser refuses to save (storage full or blocked) a red banner says so and offers a backup.
 - **Backups** (JSON, schema 4) restore everything except the app lock, receipt photos included. Imports are checked thoroughly (wallet references, dates, amounts, repeat settings, splits, currencies) and older v1/v3 backups are upgraded. Home reminds you when the last backup is more than 14 days old.
 - **Automatic backups** (Chrome and Edge on a computer): pick a folder, ideally one your cloud drive syncs, and KeyTwo saves a backup there a few seconds after each change, one file per day, keeping the last 14 days.
+- **Using two computers**: pick the same synced folder on both. When the other computer saved newer data, KeyTwo stops backing up and asks whether to load it or keep this device's, so neither copy silently overwrites the other.
+- **Coach** (only once turned on) sends a text summary of your finances to the app's server and Claude with each question: balances, this pay cycle, the next 30 days of bills, monthly totals, spending by category, budgets, goals and debts. It never sends individual transactions, notes, receipt photos or the names of people in debts, and nothing is stored on the server.
 - **Password-protected backups** use AES-256-GCM with a key from PBKDF2-SHA256 (310,000 rounds). A forgotten password can't be recovered. For automatic backups only a non-extractable key is kept on the device, never the password.
 - **Receipt photos** are shrunk and kept in this browser's IndexedDB, not in localStorage. Photos no transaction uses any more are cleaned up after a day.
 - **Calendar export** (.ics) puts bills, paydays and loan payments in your phone's calendar with reminders, so you're reminded even when KeyTwo is closed. Downloading again updates the same events.
@@ -85,7 +104,11 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - `src/lib/crypto.ts`, `src/lib/files.ts`, `src/store/autoBackup.ts`: backup encryption, on-device files (receipts, folder handle) and automatic folder backups
 - `src/lib/dates.ts`: recurrence stepping (including twice a month)
 - `src/lib/backup.ts`, `src/lib/csv.ts`: backup validation, CSV parsing and import
-- `src/lib/reports.ts`: report calculations
+- `src/lib/reports.ts`: report calculations, including net worth history
+- `src/lib/parseMessage.ts`, `src/lib/share.ts`: reading bank texts, and the share target
+- `src/lib/payroll.ts`: Philippine payslip deductions, withholding tax, 13th month and bonus split (2025 rates)
+- `src/lib/coachSummary.ts`, `src/lib/coach.ts`, `api/coach.ts`: Coach's finance snapshot, client and server
+- `src/lib/native.ts`, `capacitor.config.ts`, `android/`: the Android app and its share-sheet plugin
 - `src/store/useStore.ts`: persisted state (schema v4), actions, migrations and cross-tab sync
 - `public/sw.js`, `public/manifest.webmanifest`: offline support and install; icons come from `python scripts/make-icons.py`
 - `src/components/layout/nav.ts`: sidebar sections; add new screens here

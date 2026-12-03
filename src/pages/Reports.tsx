@@ -12,7 +12,9 @@ import { categoryColor } from '../lib/categories'
 import { toISODate } from '../lib/dates'
 import { monthTotals } from '../lib/derive'
 import { formatPeso, formatPesoCompact, HIDDEN_PESO } from '../lib/money'
-import { categoryComparison, categoryTrend, spendingByTag, topPayees, yearCashflow, yearsWithData } from '../lib/reports'
+import { categoryComparison, categoryTrend, netWorthHistory, spendingByTag, topPayees, yearCashflow, yearsWithData } from '../lib/reports'
+import { NetWorthHistory } from '../components/charts/NetWorthHistory'
+import { useBalances } from '../store/hooks'
 import { TLink } from '../components/ui/TLink'
 import { useStore } from '../store/useStore'
 
@@ -52,12 +54,18 @@ export function Reports() {
   const trend = useMemo(() => categoryTrend(transactions, today, 6, 8), [transactions, today])
   const tagTotals = useMemo(() => spendingByTag(transactions, range.from, range.to), [transactions, range.from, range.to])
 
+  const wallets = useStore((s) => s.wallets)
+  const rates = useStore((s) => s.settings.rates)
+  const { summary } = useBalances()
+  const worth = useMemo(() => netWorthHistory(wallets, transactions, summary.netWorth, today, rates), [wallets, transactions, summary.netWorth, today, rates])
+
   const money = (v: number) => (hidden ? HIDDEN_PESO : formatPeso(v))
   const hasData = transactions.some((t) => !t.planned)
 
   return (
     <div className="space-y-4">
       <PageHeader title="Reports" />
+      {worth.length > 0 && <NetWorthHistory data={worth} />}
       <Segmented<View>
         role="tabs"
         label="Report period"

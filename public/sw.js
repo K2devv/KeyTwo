@@ -31,16 +31,43 @@ self.addEventListener('message', (event) => {
       const keep = new Set(urls.map((u) => new URL(u, self.location.origin).pathname))
       for (const req of await cache.keys()) {
         const path = new URL(req.url).pathname
-        if (path.startsWith('/assets/') && !keep.has(path)) await cache.delete(req)
+        // Only old code is dropped: images (bank logos) are kept even if this visit didn't show them,
+        // so a wallet's logo still appears offline.
+        if (path.startsWith('/assets/') && /\.(js|css)$/.test(path) && !keep.has(path)) await cache.delete(req)
       }
     }),
   )
 })
 
+// "Share to KeyTwo" (share_target in manifest.webmanifest): keep what was shared for the page to pick
+// up (src/lib/share.ts), then open the app. Text from title, text and url is joined into one message.
+const SHARE_CACHE = 'keytwo-share'
+async function receiveShare(request) {
+  try {
+    const form = await request.formData()
+    const text = ['title', 'text', 'url']
+      .map((k) => form.get(k))
+      .filter((v) => typeof v === 'string' && v.trim())
+      .join('\n')
+    const file = form.getAll('receipt').find((f) => f && typeof f !== 'string')
+    await caches.delete(SHARE_CACHE)
+    const cache = await caches.open(SHARE_CACHE)
+    if (text) await cache.put('/share/text', new Response(text))
+    if (file) await cache.put('/share/file', new Response(file, { headers: { 'Content-Type': file.type || 'application/octet-stream' } }))
+  } catch {
+    /* open the app anyway */
+  }
+  return Response.redirect('/?share=1', 303)
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request
-  if (req.method !== 'GET') return
   const url = new URL(req.url)
+  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share-target') {
+    event.respondWith(receiveShare(req))
+    return
+  }
+  if (req.method !== 'GET') return
   if (url.origin !== self.location.origin) return
 
   // Pages: network first so updates arrive, cached app shell when offline.

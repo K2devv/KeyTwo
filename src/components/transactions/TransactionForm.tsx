@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, Globe, Hash, Split, Star, Trash2, Users } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, Globe, Hash, Split, Star, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { categoryNames, TRANSFER_CATEGORY } from '../../lib/categories'
@@ -6,11 +6,12 @@ import { sparkle } from '../../lib/celebrate'
 import { RECURRENCE_LABELS, RECURRENCES, todayISO } from '../../lib/dates'
 import { budgetProgress, isForeign, rateFor } from '../../lib/derive'
 import { CURRENCIES, currencySymbol, formatMoney, formatPeso, fromCentavos, toCentavos } from '../../lib/money'
+import { parseBankMessage, type ParsedMessage } from '../../lib/parseMessage'
 import { guessCategory, knownTags, payeeHistory, suggestPayees, type PayeeSuggestion } from '../../lib/suggest'
 import { useWallets } from '../../store/hooks'
 import { useStore } from '../../store/useStore'
 import { toast } from '../../store/useToast'
-import { useUI } from '../../store/useUI'
+import { useUI, type FillInfo } from '../../store/useUI'
 import type { Recurrence, Transaction, TxType } from '../../types'
 import { AmountPad } from '../ui/AmountPad'
 import { AmountInput } from '../ui/AmountInput'
@@ -59,7 +60,7 @@ type Extra = 'tags' | 'receipts' | 'friends' | 'foreign' | 'favorite'
 
 /** Add / edit transaction modal (Expense, Income, Transfer, optionally planned/recurring). */
 export function TransactionForm() {
-  const { open, editId, preset } = useUI((s) => s.txForm)
+  const { open, editId, preset, info } = useUI((s) => s.txForm)
   const close = useUI((s) => s.closeTxForm)
   const existing = useStore((s) => s.transactions.find((t) => t.id === editId))
   const allWallets = useWallets(true)
@@ -93,6 +94,9 @@ export function TransactionForm() {
   const [foreignAmount, setForeignAmount] = useState('')
   const [extras, setExtras] = useState<Set<Extra>>(new Set())
   const [error, setError] = useState('')
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  const [fillInfo, setFillInfo] = useState<FillInfo | null>(null)
 
   const history = useMemo(() => payeeHistory(transactions), [transactions])
   const tagOptions = useMemo(() => knownTags(transactions), [transactions])
@@ -131,6 +135,9 @@ export function TransactionForm() {
     if (src.foreign) on.add('foreign')
     setExtras(on)
     setError('')
+    setPasteOpen(false)
+    setPasteText('')
+    setFillInfo(existing ? null : (info ?? null))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editId])
 
@@ -203,6 +210,53 @@ export function TransactionForm() {
     setPayee(f.payee ?? '')
     setTags(f.tags ?? [])
     if (f.tags?.length) setExtras((p) => new Set([...p, 'tags']))
+  }
+
+  /** Fill the form from a bank / e-wallet message (see lib/parseMessage). */
+  const applyParsed = ({ preset: p, found, warning }: ParsedMessage) => {
+    const t = p.type ?? type
+    changeType(t)
+    if (p.amount) setAmount(String(fromCentavos(p.amount)))
+    if (p.walletId) setWalletId(p.walletId)
+    if (p.toWalletId) setToWalletId(p.toWalletId)
+    setPayee(p.payee ?? '')
+    if (p.date) setDate(p.date)
+    if (p.note) setNote((n) => (n.trim() ? n : p.note!))
+    if (p.category && catsFor(t).includes(p.category)) {
+      setCategory(p.category)
+      setCategoryTouched(true)
+    }
+    if (p.foreign) {
+      setForeignCurrency(p.foreign.currency)
+      setForeignAmount(String(fromCentavos(p.foreign.amount)))
+      setExtras((prev) => new Set([...prev, 'foreign']))
+    }
+    setFillInfo({ found, warning })
+    setPasteOpen(false)
+    setPasteText('')
+    setError('')
+  }
+
+  const parse = (text: string) => parseBankMessage(text, { wallets: allWallets, rules, transactions, rates })
+
+  /** Read the clipboard straight away when the browser allows it; otherwise show a box to paste into. */
+  const pasteFromClipboard = async () => {
+    let text = ''
+    try {
+      text = (await navigator.clipboard?.readText?.()) ?? ''
+    } catch {
+      /* permission denied or unsupported: fall back to the paste box */
+    }
+    const parsed = text ? parse(text) : null
+    if (parsed) return applyParsed(parsed)
+    setPasteText(text)
+    setPasteOpen(true)
+  }
+
+  const fillFromText = () => {
+    const parsed = parse(pasteText)
+    if (parsed) applyParsed(parsed)
+    else setError('Couldn’t find an amount in that message. Paste the whole text, including the ₱ or PHP amount.')
   }
 
   const startSplit = () => {
@@ -366,6 +420,61 @@ export function TransactionForm() {
                   </motion.button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {!existing && (
+            <div>
+              {!pasteOpen && (
+                <button
+                  type="button"
+                  onClick={pasteFromClipboard}
+                  className="flex w-full items-center gap-2.5 rounded-xl border border-dashed border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-accent/50 hover:bg-card-2/60"
+                >
+                  <ClipboardPaste size={16} className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">Paste a bank or e-wallet text</span>
+                    <span className="block text-xs text-muted">GCash, Maya, BDO, BPI… KeyTwo fills in the rest. It never leaves this device.</span>
+                  </span>
+                </button>
+              )}
+              <AnimatePresence initial={false}>
+                {pasteOpen && (
+                  <Reveal>
+                    <label className="block">
+                      <span className="mb-1.5 block text-sm text-muted">Paste the message</span>
+                      <textarea
+                        data-autofocus
+                        className="field min-h-24 resize-y text-sm"
+                        value={pasteText}
+                        onChange={(e) => setPasteText(e.target.value)}
+                        placeholder="You have sent PHP 500.00 to JUAN DELA CRUZ on 12-03-2026…"
+                        maxLength={2000}
+                      />
+                    </label>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setPasteOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button variant="primary" size="sm" onClick={fillFromText} disabled={!pasteText.trim()}>
+                        Fill in
+                      </Button>
+                    </div>
+                  </Reveal>
+                )}
+              </AnimatePresence>
+              {fillInfo && !pasteOpen && (
+                <div className="mt-2 space-y-1.5">
+                  {fillInfo.warning && (
+                    <p className="flex items-start gap-1.5 rounded-xl bg-warn/12 px-3 py-2 text-xs text-warn">
+                      <TriangleAlert size={14} className="mt-px shrink-0" /> {fillInfo.warning}
+                    </p>
+                  )}
+                  <p className="rounded-xl bg-accent/10 px-3 py-2 text-xs text-muted">
+                    Filled in {listFound(fillInfo.found)} from the message. Check them before adding.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -594,6 +703,15 @@ export function TransactionForm() {
       )}
     </Modal>
   )
+}
+
+/** ["amount", "payee", "date"] → "the amount, payee and date". */
+function listFound(found: string[]): string {
+  const words = found.filter((f) => f !== 'wallets').map((f) => (f === 'wallet' ? 'wallet' : f))
+  if (found.includes('wallets')) words.push('both wallets')
+  if (!words.length) return 'what it could'
+  const last = words.pop()!
+  return `the ${words.length ? `${words.join(', ')} and ${last}` : last}`
 }
 
 function Note({ children }: { children: ReactNode }) {

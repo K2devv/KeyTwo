@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { BACKUP_ITERATIONS, deriveBackupKey, encryptWithKey, randomBytes } from '../lib/crypto'
 import { filesSupported, kvDelete, kvGet, kvSet } from '../lib/files'
-import { buildBackup } from './backupActions'
+import { buildBackup, parseBackupText, restoreBackup } from './backupActions'
 import { useStore } from './useStore'
 
 /*
@@ -23,7 +23,10 @@ interface DirHandle {
   name: string
   queryPermission(opts: { mode: 'readwrite' }): Promise<Permission>
   requestPermission(opts: { mode: 'readwrite' }): Promise<Permission>
-  getFileHandle(name: string, opts?: { create?: boolean }): Promise<{ createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }> }>
+  getFileHandle(
+    name: string,
+    opts?: { create?: boolean },
+  ): Promise<{ getFile(): Promise<File>; createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }> }>
   removeEntry(name: string): Promise<void>
   keys(): AsyncIterableIterator<string>
 }
@@ -44,9 +47,116 @@ interface AutoBackupState {
   lastAt: string | null
   saving: boolean
   error: string | null
+  /** A newer backup in the folder, saved by another device (see "Sync between devices" below). */
+  newer: NewerBackup | null
 }
 
-export const useAutoBackup = create<AutoBackupState>(() => ({ folder: null, needsPermission: false, encrypted: false, lastAt: null, saving: false, error: null }))
+export interface NewerBackup {
+  name: string
+  exportedAt: string
+  encrypted: boolean
+}
+
+export const useAutoBackup = create<AutoBackupState>(() => ({ folder: null, needsPermission: false, encrypted: false, lastAt: null, saving: false, error: null, newer: null }))
+
+/*
+ * Sync between devices: point two computers (or browsers) at the same synced folder, e.g. on Google
+ * Drive or OneDrive. Every file says which device wrote it and when. When the newest file came from
+ * another device after the last one this device saved or loaded, KeyTwo offers to load it and,
+ * until the user decides, doesn't save over it. Last saved wins; there is no merging.
+ */
+const DEVICE_KEY = 'keytwo-device-id'
+const SEEN_KEY = 'keytwo-sync-seen'
+
+function localGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function localSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* without storage, sync just can't remember; nothing breaks */
+  }
+}
+
+/** A random id for this browser, so backups say which device wrote them. */
+export function deviceId(): string {
+  let id = localGet(DEVICE_KEY)
+  if (!id) {
+    id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    localSet(DEVICE_KEY, id)
+  }
+  return id
+}
+
+/** Which device wrote a backup file and when (readable without the password). */
+interface SyncMeta {
+  exportedAt?: string
+  deviceId?: string
+}
+
+async function readMeta(dir: DirHandle, name: string): Promise<(SyncMeta & { encrypted: boolean }) | null> {
+  try {
+    const text = await (await (await dir.getFileHandle(name)).getFile()).text()
+    const json = JSON.parse(text) as SyncMeta & { encrypted?: number }
+    return { exportedAt: json.exportedAt, deviceId: json.deviceId, encrypted: json.encrypted === 1 }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Looks for a newer backup from another device. Only reads the folder when the browser already
+ * allows it (never prompts). Updates `newer` and returns it.
+ */
+export async function checkForNewer(): Promise<NewerBackup | null> {
+  if (!folderBackupSupported() || !useStore.getState().settings.autoBackup) return null
+  const dir = await handle().catch(() => null)
+  if (!dir || (await dir.queryPermission({ mode: 'readwrite' }).catch(() => 'denied')) !== 'granted') return null
+  const names: string[] = []
+  for await (const name of dir.keys()) if (/^keytwo-auto-\d{4}-\d{2}-\d{2}\.json$/.test(name)) names.push(name)
+  names.sort().reverse()
+  let best: NewerBackup | null = null
+  let bestDevice: string | undefined
+  // Today's and the last couple of days' files are enough to find the latest save.
+  for (const name of names.slice(0, 3)) {
+    const meta = await readMeta(dir, name)
+    if (meta?.exportedAt && (!best || meta.exportedAt > best.exportedAt)) {
+      best = { name, exportedAt: meta.exportedAt, encrypted: meta.encrypted }
+      bestDevice = meta.deviceId
+    }
+  }
+  const seen = localGet(SEEN_KEY) ?? ''
+  const newer = best && bestDevice !== deviceId() && best.exportedAt > seen ? best : null
+  useAutoBackup.setState({ newer })
+  return newer
+}
+
+/** Replaces this device's data with the newer backup from the folder. Throws on a wrong password. */
+export async function loadNewer(password?: string): Promise<void> {
+  const { newer } = useAutoBackup.getState()
+  const dir = await handle()
+  if (!newer || !dir) return
+  const text = await (await (await dir.getFileHandle(newer.name)).getFile()).text()
+  // The folder belongs to this device: loading another device's data mustn't switch saving to it off.
+  const autoBackup = useStore.getState().settings.autoBackup
+  await restoreBackup(parseBackupText(text), password)
+  useStore.getState().updateSettings({ autoBackup })
+  localSet(SEEN_KEY, newer.exportedAt)
+  useAutoBackup.setState({ newer: null })
+}
+
+/** Keeps this device's data: the next automatic backup replaces the other device's in the folder. */
+export function keepThisDevice() {
+  const { newer } = useAutoBackup.getState()
+  if (newer) localSet(SEEN_KEY, newer.exportedAt)
+  useAutoBackup.setState({ newer: null })
+  void runAutoBackup()
+}
 
 async function handle(): Promise<DirHandle | null> {
   return ((await kvGet<DirHandle>(DIR_KEY)) as DirHandle | undefined) ?? null
@@ -114,7 +224,7 @@ export async function setAutoBackupPassword(password: string | null) {
 const dayStamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Writes today's backup file now. Returns what happened. */
-export async function runAutoBackup(): Promise<'saved' | 'off' | 'needs-permission' | 'error'> {
+export async function runAutoBackup(): Promise<'saved' | 'off' | 'needs-permission' | 'newer-elsewhere' | 'error'> {
   if (!folderBackupSupported() || !useStore.getState().settings.autoBackup) return 'off'
   const dir = await handle().catch(() => null)
   if (!dir) return 'off'
@@ -122,16 +232,21 @@ export async function runAutoBackup(): Promise<'saved' | 'off' | 'needs-permissi
     useAutoBackup.setState({ needsPermission: true })
     return 'needs-permission'
   }
+  // Never save over newer data from another device; the banner asks which to keep.
+  if (await checkForNewer().catch(() => null)) return 'newer-elsewhere'
   useAutoBackup.setState({ saving: true })
   try {
-    const json = JSON.stringify(await buildBackup(true))
+    const backup = await buildBackup(true)
+    const meta: SyncMeta = { exportedAt: backup.exportedAt, deviceId: deviceId() }
+    const json = JSON.stringify({ ...backup, ...meta })
     const key = await kvGet<StoredKey>(KEY_KEY)
-    const text = key ? JSON.stringify(await encryptWithKey(json, key.key, key.salt, key.iterations)) : json
+    const text = key ? JSON.stringify({ ...(await encryptWithKey(json, key.key, key.salt, key.iterations)), ...meta }) : json
     const file = await dir.getFileHandle(`${PREFIX}${dayStamp()}.json`, { create: true })
     const w = await file.createWritable()
     await w.write(text)
     await w.close()
     await prune(dir)
+    localSet(SEEN_KEY, meta.exportedAt!)
     useStore.getState().markBackedUp()
     useAutoBackup.setState({ lastAt: new Date().toISOString(), saving: false, error: null, needsPermission: false })
     return 'saved'
@@ -155,7 +270,7 @@ async function prune(dir: DirHandle) {
  */
 export function startAutoBackup(): () => void {
   if (!folderBackupSupported()) return () => undefined
-  void initAutoBackup()
+  void initAutoBackup().then(() => checkForNewer().catch(() => null))
   let timer: ReturnType<typeof setTimeout> | null = null
   let pending = false
   const flush = () => {
@@ -186,6 +301,8 @@ export function startAutoBackup(): () => void {
   })
   const onHide = () => {
     if (document.visibilityState === 'hidden') flush()
+    // Back to the app: another device may have saved in the meantime.
+    else void checkForNewer().catch(() => null)
   }
   document.addEventListener('visibilitychange', onHide)
   // A daily file even on days without changes, once the app has been open a moment.

@@ -1,0 +1,48 @@
+name: Android app
+
+# Builds the KeyTwo Android app (an installable APK) on GitHub's machines, so no Android SDK is
+# needed on your PC. Run it from the Actions tab ("Run workflow") or by pushing to main; download
+# the APK from the run's "Artifacts" section.
+#
+# Coach in the app calls your deployed site. Set its URL once in
+# Settings → Secrets and variables → Actions → Variables: COACH_URL = https://<your-site>/api/coach
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - name: Build the web app
+        run: npm run build
+        env:
+          VITE_COACH_URL: ${{ vars.COACH_URL }}
+      - name: Copy it into the Android project
+        run: npx cap sync android
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyTwo-android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

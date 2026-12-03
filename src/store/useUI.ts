@@ -3,14 +3,20 @@ import type { Transaction } from '../types'
 
 export type TxPreset = Partial<Omit<Transaction, 'id'>>
 
+/** What a pasted or shared bank message filled in, shown as a note at the top of the Add form. */
+export interface FillInfo {
+  found: string[]
+  warning?: string
+}
+
 interface UIState {
-  txForm: { open: boolean; editId?: string; preset?: TxPreset }
+  txForm: { open: boolean; editId?: string; preset?: TxPreset; info?: FillInfo }
   walletForm: { open: boolean; editId?: string }
   /** "Mark paid / received" dialog for a planned item. */
   payForm: { open: boolean; txId?: string }
   openPayForm: (txId: string) => void
   closePayForm: () => void
-  openTxForm: (preset?: TxPreset) => void
+  openTxForm: (preset?: TxPreset, info?: FillInfo) => void
   editTx: (id: string) => void
   closeTxForm: () => void
   openWalletForm: (editId?: string) => void
@@ -27,7 +33,7 @@ export const useUI = create<UIState>()((set) => ({
   payForm: { open: false },
   openPayForm: (txId) => set({ payForm: { open: true, txId } }),
   closePayForm: () => set((s) => ({ payForm: { ...s.payForm, open: false } })),
-  openTxForm: (preset) => set({ txForm: { open: true, preset } }),
+  openTxForm: (preset, info) => set({ txForm: { open: true, preset, info } }),
   editTx: (id) => set({ txForm: { open: true, editId: id } }),
   // Keep editId/preset while closing so the modal content doesn't change during its exit animation.
   closeTxForm: () => set((s) => ({ txForm: { ...s.txForm, open: false } })),

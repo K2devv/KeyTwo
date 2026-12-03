@@ -265,6 +265,25 @@ export interface SeriesPoint {
   value: number
 }
 
+/** Pesos per unit for each active wallet (1 for peso wallets); archived wallets are left out of net worth. */
+export function activeWalletRates(wallets: Wallet[], rates: Record<string, number>): Map<string, number> {
+  return new Map(wallets.filter((w) => !w.archived).map((w) => [w.id, rateFor(w.currency, rates)]))
+}
+
+/** How much one posted transaction changed net worth (in pesos, at today's rates), counting active wallets only. */
+export function netWorthEffect(tx: Transaction, active: Map<string, number>): number {
+  let e = 0
+  const fromRate = active.get(tx.walletId)
+  if (tx.type === 'transfer') {
+    if (fromRate !== undefined) e -= Math.round(fromAmount(tx) * fromRate)
+    const toRate = tx.toWalletId ? active.get(tx.toWalletId) : undefined
+    if (toRate !== undefined) e += Math.round(toAmount(tx) * toRate)
+  } else if (fromRate !== undefined) {
+    e = Math.round((tx.type === 'income' ? fromAmount(tx) : -fromAmount(tx)) * fromRate)
+  }
+  return e
+}
+
 /** Net worth for each of the last `days` days, rebuilt by rolling today's net worth back through posted transactions. */
 export function netWorthSeries(
   wallets: Wallet[],
@@ -275,7 +294,7 @@ export function netWorthSeries(
   rates: Record<string, number> = {},
 ): SeriesPoint[] {
   // Pesos per unit for each active wallet (1 for peso wallets).
-  const active = new Map(wallets.filter((w) => !w.archived).map((w) => [w.id, rateFor(w.currency, rates)]))
+  const active = activeWalletRates(wallets, rates)
   const first = addDays(startOfDay(today), -(days - 1))
   const firstStr = toISODate(first)
   // One pass: the net effect on active wallets of each posted transaction after the window opens, by date.
@@ -283,15 +302,7 @@ export function netWorthSeries(
   let after = 0
   for (const tx of txs) {
     if (tx.planned || tx.date <= firstStr) continue
-    let e = 0
-    const fromRate = active.get(tx.walletId)
-    if (tx.type === 'transfer') {
-      if (fromRate !== undefined) e -= Math.round(fromAmount(tx) * fromRate)
-      const toRate = tx.toWalletId ? active.get(tx.toWalletId) : undefined
-      if (toRate !== undefined) e += Math.round(toAmount(tx) * toRate)
-    } else if (fromRate !== undefined) {
-      e = Math.round((tx.type === 'income' ? fromAmount(tx) : -fromAmount(tx)) * fromRate)
-    }
+    const e = netWorthEffect(tx, active)
     if (!e) continue
     byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + e)
     after += e

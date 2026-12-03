@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { AlertTriangle, BellRing, DatabaseBackup, HandCoins, X } from 'lucide-react'
+import { AlertTriangle, BellRing, DatabaseBackup, HandCoins, RefreshCw, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { fromISODate, todayISO } from '../../lib/dates'
@@ -8,7 +8,11 @@ import { debtNextDue, nextLoanPayment } from '../../lib/loans'
 import { readPref, writePref } from '../../lib/prefs'
 import { backupDue, billsDue, daysSinceBackup, debtsDueSoon } from '../../lib/reminders'
 import { SNAPPY } from '../../lib/motion'
+import { WrongPasswordError } from '../../lib/crypto'
+import { keepThisDevice, loadNewer, useAutoBackup } from '../../store/autoBackup'
 import { exportBackup } from '../../store/backupActions'
+import { confirmDialog } from '../../store/useConfirm'
+import { toast } from '../../store/useToast'
 import { useSaveStatus } from '../../store/useSaveStatus'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
@@ -41,6 +45,75 @@ export function SaveFailedBanner() {
           <Button size="sm" variant="dangerSolid" onClick={() => void exportBackup()}>
             Export backup
           </Button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Another device saved newer data to the shared backup folder: load it, or keep this device's. */
+export function SyncBanner() {
+  const newer = useAutoBackup((s) => s.newer)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = async () => {
+    const ok = await confirmDialog({
+      title: 'Load the other device’s data?',
+      body: 'Everything on this device is replaced with the newer backup from your folder. Changes made only here since then are lost.',
+      confirmLabel: 'Load it',
+      danger: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    setError('')
+    try {
+      await loadNewer(newer?.encrypted ? password : undefined)
+      setPassword('')
+      toast('Loaded the latest data from your other device')
+    } catch (err) {
+      setError(err instanceof WrongPasswordError ? 'That password didn’t open the backup.' : err instanceof Error ? err.message : 'The backup couldn’t be loaded.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {newer && (
+        <motion.div
+          role="status"
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="mb-4 rounded-2xl border border-accent/40 bg-accent/10 p-3 text-sm"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <RefreshCw size={18} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <strong className="font-semibold">Newer data from another device.</strong>{' '}
+              <span className="text-muted">Saved to your backup folder {format(new Date(newer.exportedAt), 'MMM d, h:mm a')}. Until you choose, this device won’t back up over it.</span>
+            </span>
+            {newer.encrypted && (
+              <input
+                type="password"
+                className="field h-8 w-40 text-sm"
+                placeholder="Backup password"
+                aria-label="Backup password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
+            <Button size="sm" variant="ghost" onClick={keepThisDevice} disabled={busy}>
+              Keep this device’s
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => void load()} disabled={busy || (newer.encrypted && !password)}>
+              Load it
+            </Button>
+          </div>
+          {error && <p className="mt-2 text-xs text-danger">{error}</p>}
         </motion.div>
       )}
     </AnimatePresence>

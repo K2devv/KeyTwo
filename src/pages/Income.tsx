@@ -3,6 +3,7 @@ import { CalendarClock, CalendarPlus, Coins, Plus, TrendingUp } from 'lucide-rea
 import { motion } from 'motion/react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { CashflowTrend } from '../components/charts/CashflowTrend'
+import { PayPlanner } from '../components/income/PayPlanner'
 import { Stagger, StaggerItem } from '../components/motion/Stagger'
 import { PageHeader } from '../components/layout/PageHeader'
 import { TransactionList } from '../components/transactions/TransactionList'
@@ -127,6 +128,8 @@ export function Income() {
           )}
         </section>
       </div>
+
+      <PayPlanner />
 
       <div className="mt-4">
         <CashflowTrend data={data.cashflow} title="Income vs expenses" />

@@ -101,6 +101,7 @@ export function BackupSection() {
     const r = await runAutoBackup()
     if (r === 'saved') toast(`Backup saved to ${auto.folder}`)
     else if (r === 'needs-permission') toast('Allow access to the folder first.', { tone: 'error' })
+    else if (r === 'newer-elsewhere') toast('Your other device saved newer data. Choose which to keep at the top of the page.', { tone: 'info' })
     else if (r === 'error') toast(useAutoBackup.getState().error ?? 'The backup could not be saved.', { tone: 'error' })
   }
 
@@ -120,7 +121,7 @@ export function BackupSection() {
               </p>
             ) : !auto.folder ? (
               <p className="mt-0.5 text-xs text-muted">
-                Pick a folder, ideally one your cloud drive syncs (Google Drive, OneDrive, Dropbox). KeyTwo saves a backup there after every change and keeps the last {KEEP_DAYS} days.
+                Pick a folder, ideally one your cloud drive syncs (Google Drive, OneDrive, Dropbox). KeyTwo saves a backup there after every change and keeps the last {KEEP_DAYS} days. Pick the same synced folder on your other computer and KeyTwo offers to load whichever device saved last.
               </p>
             ) : (
               <p className="mt-0.5 text-xs text-muted">

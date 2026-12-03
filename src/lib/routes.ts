@@ -29,7 +29,18 @@ export const pages = {
   Income: lazyPage(() => import('../pages/Income'), (m) => m.Income),
   Plan: lazyPage(() => import('../pages/Plan'), (m) => m.Plan),
   Reports: lazyPage(() => import('../pages/Reports'), (m) => m.Reports),
+  Coach: lazyPage(() => import('../pages/Coach'), (m) => m.Coach),
   Settings: lazyPage(() => import('../pages/Settings'), (m) => m.Settings),
+}
+
+/**
+ * App-wide dialogs that are always mounted but only open on demand. Keeping them out of the startup
+ * bundle lets the first screen paint sooner; AppShell wraps them in Suspense and they load right after.
+ */
+export const overlays = {
+  TransactionForm: lazyPage(() => import('../components/transactions/TransactionForm'), (m) => m.TransactionForm),
+  PayPlannedDialog: lazyPage(() => import('../components/transactions/PayPlannedDialog'), (m) => m.PayPlannedDialog),
+  WalletForm: lazyPage(() => import('../components/wallets/WalletForm'), (m) => m.WalletForm),
 }
 
 /** Warm every page chunk once the browser is idle, so navigations (and view transitions) never wait. */

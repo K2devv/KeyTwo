@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isNativeApp } from './native'
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -38,7 +39,8 @@ export function registerServiceWorker() {
   })
   window.addEventListener('appinstalled', () => useInstallPrompt.setState({ event: null, installed: true }))
 
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  // The Android app already has its files on the phone, so it needs no offline service worker.
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || isNativeApp()) return
   window.addEventListener('load', async () => {
     try {
       await navigator.serviceWorker.register('/sw.js')

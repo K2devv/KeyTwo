@@ -7,6 +7,21 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // Bank / e-wallet logos are small enough that Vite would paste them into the JS as base64,
+    // which put ~140 KB of images in the startup bundle. Keep them as separate, cacheable files.
+    assetsInlineLimit: (file) => (/[\\/]assets[\\/]logos[\\/]/.test(file) ? false : undefined),
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Libraries change far less often than app code: a separate chunk stays cached across releases.
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|motion|motion-dom|motion-utils|framer-motion|zustand)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

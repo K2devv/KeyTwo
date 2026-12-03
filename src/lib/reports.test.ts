@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Transaction } from '../types'
-import { categoryComparison, categoryTrend, topPayees, yearCashflow, yearsWithData } from './reports'
+import type { Transaction, Wallet } from '../types'
+import { categoryComparison, categoryTrend, netWorthHistory, topPayees, yearCashflow, yearsWithData } from './reports'
 
 let n = 0
 const exp = (date: string, amount: number, category: string, payee?: string, extra: Partial<Transaction> = {}): Transaction => ({
@@ -53,5 +53,38 @@ describe('reports', () => {
     expect(year).toHaveLength(12)
     expect(year[10]).toMatchObject({ key: '2026-11', income: 50000, expenses: 4500 })
     expect(yearsWithData([...txs, exp('2024-03-01', 1, 'Food')], new Date(2026, 10, 10))).toEqual([2026, 2024])
+  })
+})
+
+describe('netWorthHistory', () => {
+  const wallets: Wallet[] = [
+    { id: 'w', name: 'Bank', kind: 'bank', theme: 'ocean', openingBalance: 0, order: 0, archived: false },
+    { id: 'old', name: 'Closed', kind: 'bank', theme: 'ocean', openingBalance: 0, order: 1, archived: true },
+  ]
+  const today = new Date(2026, 11, 3)
+
+  it('walks today’s net worth back month by month to the first transaction', () => {
+    const history: Transaction[] = [
+      { ...exp('2026-09-10', 0, 'Salary'), type: 'income', amount: 100000 },
+      exp('2026-10-05', 30000, 'Food'),
+      { ...exp('2026-11-15', 0, 'Salary'), type: 'income', amount: 50000 },
+      exp('2026-12-01', 20000, 'Food'),
+      // Planned and archived-wallet items don't count.
+      { ...exp('2026-12-20', 99900, 'Rent'), planned: { recurrence: 'monthly', anchor: '2026-12-20' } },
+      { ...exp('2026-11-01', 77700, 'Food'), walletId: 'old' },
+    ]
+    const h = netWorthHistory(wallets, history, 100000, today)
+    expect(h.map((m) => [m.key, m.value])).toEqual([
+      ['2026-09', 100000],
+      ['2026-10', 70000],
+      ['2026-11', 120000],
+      ['2026-12', 100000],
+    ])
+    expect(h[0].label).toBe('Sep 2026')
+  })
+
+  it('is empty without posted transactions and stops at maxMonths', () => {
+    expect(netWorthHistory(wallets, [], 0, today)).toEqual([])
+    expect(netWorthHistory(wallets, [exp('2020-01-01', 100, 'Food')], 0, today, {}, 12)).toHaveLength(12)
   })
 })

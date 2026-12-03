@@ -1,7 +1,7 @@
 import { endOfMonth, startOfMonth, subMonths } from 'date-fns'
-import type { Transaction } from '../types'
+import type { Transaction, Wallet } from '../types'
 import { toISODate } from './dates'
-import { categoryParts, countsAsCashflow, monthTotals, type CashflowMonth } from './derive'
+import { activeWalletRates, categoryParts, countsAsCashflow, monthTotals, netWorthEffect, type CashflowMonth } from './derive'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -121,4 +121,50 @@ export function yearsWithData(txs: Transaction[], today: Date): number[] {
   const ys = new Set([today.getFullYear()])
   for (const tx of txs) if (!tx.planned) ys.add(Number(tx.date.slice(0, 4)))
   return [...ys].sort((a, b) => b - a)
+}
+
+export interface NetWorthMonth {
+  /** yyyy-MM */
+  key: string
+  /** "Mar 2026" */
+  label: string
+  /** Net worth at the end of that month (today, for the current month), centavos. */
+  value: number
+}
+
+/**
+ * Net worth at the end of each month, from the month of the first transaction up to today (at most
+ * `maxMonths`). Rebuilt like the 30-day trend: today's net worth minus everything posted after each
+ * month ended. Foreign-currency wallets use today's rates throughout, and archived wallets are left out.
+ */
+export function netWorthHistory(
+  wallets: Wallet[],
+  txs: Transaction[],
+  currentNetWorth: number,
+  today: Date,
+  rates: Record<string, number> = {},
+  maxMonths = 120,
+): NetWorthMonth[] {
+  const active = activeWalletRates(wallets, rates)
+  const todayStr = toISODate(today)
+  const posted = txs.filter((t) => !t.planned && t.date <= todayStr)
+  if (!posted.length) return []
+  const earliest = posted.reduce((min, t) => (t.date < min ? t.date : min), posted[0].date)
+
+  // Net effect per month, then walk back from today.
+  const byMonth = new Map<string, number>()
+  for (const tx of posted) {
+    const e = netWorthEffect(tx, active)
+    if (e) byMonth.set(tx.date.slice(0, 7), (byMonth.get(tx.date.slice(0, 7)) ?? 0) + e)
+  }
+  const out: NetWorthMonth[] = []
+  let value = currentNetWorth
+  for (let i = 0; i < maxMonths; i++) {
+    const month = subMonths(startOfMonth(today), i)
+    const key = toISODate(month).slice(0, 7)
+    if (key < earliest.slice(0, 7)) break
+    out.unshift({ key, label: `${MONTHS[month.getMonth()]} ${month.getFullYear()}`, value })
+    value -= byMonth.get(key) ?? 0
+  }
+  return out
 }
