@@ -10,6 +10,9 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // App-only plugins must be registered before the bridge starts.
         registerPlugin(ShareIntentPlugin.class);
+        registerPlugin(CloudFilePlugin.class);
+        registerPlugin(AutoCapturePlugin.class);
+        registerPlugin(WidgetPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

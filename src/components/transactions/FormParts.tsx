@@ -1,10 +1,11 @@
-import { Camera, History, ImageOff, Plus, Tag, Trash2, Users, X } from 'lucide-react'
+import { Camera, History, ImageOff, Plus, ScanText, Tag, Trash2, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { compressImage, getReceipt, putReceipt } from '../../lib/files'
 import { formatMoney, formatPeso, fromCentavos, toCentavos } from '../../lib/money'
 import { SNAPPY } from '../../lib/motion'
 import { cleanTag, type PayeeSuggestion } from '../../lib/suggest'
+import type { ReceiptGuess } from '../../lib/receiptOcr'
 import { toast } from '../../store/useToast'
 import { AmountInput } from '../ui/AmountInput'
 import { Modal } from '../ui/Modal'
@@ -355,10 +356,33 @@ function Thumb({ id, onOpen, onRemove }: { id: string; onOpen: () => void; onRem
 }
 
 /** Attach receipt photos (camera on phones), stored on this device only. */
-export function ReceiptPicker({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+export function ReceiptPicker({ ids, onChange, onRead }: { ids: string[]; onChange: (ids: string[]) => void; onRead?: (guess: ReceiptGuess) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [viewing, setViewing] = useState<string | null>(null)
+  const [reading, setReading] = useState<number | null>(null)
+
+  /** Reads the latest photo on the device and hands back the total, store and date it found. */
+  const read = async () => {
+    const id = ids[ids.length - 1]
+    if (!id || !onRead || reading !== null) return
+    setReading(0)
+    try {
+      const blob = await getReceipt(id)
+      if (!blob) throw new Error('missing')
+      const { readReceiptText, parseReceipt } = await import('../../lib/receiptOcr')
+      const guess = parseReceipt(await readReceiptText(blob, (p) => setReading(p)))
+      if (guess.amount === undefined && !guess.payee) toast('Couldn’t read a total from that photo. Try a sharper, straighter shot.', { tone: 'info' })
+      else {
+        onRead(guess)
+        toast('Filled in from the receipt. Check the amount before saving.')
+      }
+    } catch {
+      toast('Reading the receipt needs a one-time download (about 11 MB). Check your internet connection and try again.', { tone: 'error' })
+    } finally {
+      setReading(null)
+    }
+  }
 
   const add = async (files: FileList | null) => {
     if (!files?.length) return
@@ -399,6 +423,12 @@ export function ReceiptPicker({ ids, onChange }: { ids: string[]; onChange: (ids
         )}
         <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => void add(e.target.files).finally(() => (e.target.value = ''))} />
       </div>
+      {onRead && ids.length > 0 && (
+        <button type="button" onClick={() => void read()} disabled={reading !== null} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline disabled:opacity-60">
+          <ScanText size={15} className={reading !== null ? 'animate-pulse' : ''} />
+          {reading !== null ? `Reading the receipt… ${Math.round(reading * 100)}%` : 'Read amount and store from the photo'}
+        </button>
+      )}
       <ReceiptViewer id={viewing} onClose={() => setViewing(null)} />
     </div>
   )

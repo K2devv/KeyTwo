@@ -1,7 +1,7 @@
 {
   "name": "keytwo",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "KeyTwo personal finance",
   "author": "KeyTwo",
@@ -22,6 +22,7 @@
   "dependencies": {
     "@capacitor/android": "^9.0.0",
     "@capacitor/core": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -37,6 +38,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5",
+    "tesseract.js": "^7.0.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -83,7 +85,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "KeyTwo-Setup-${version}.${ext}"
+      "artifactName": "KeyTwo-Setup.${ext}"
     },
     "mac": {
       "target": [
@@ -91,7 +93,7 @@
       ],
       "category": "public.app-category.finance",
       "icon": "desktop/icon.png",
-      "artifactName": "KeyTwo-${version}-${arch}.${ext}"
+      "artifactName": "KeyTwo-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -99,7 +101,10 @@
       ],
       "category": "Finance",
       "icon": "desktop/icon.png",
-      "artifactName": "KeyTwo-${version}.${ext}"
+      "artifactName": "KeyTwo.${ext}"
     }
+  },
+  "keytwo": {
+    "releaseRepo": "K2devv/KeyTwo"
   }
 }

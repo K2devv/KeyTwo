@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, Globe, Hash, Split, Star, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { categoryNames, TRANSFER_CATEGORY } from '../../lib/categories'
 import { sparkle } from '../../lib/celebrate'
 import { RECURRENCE_LABELS, RECURRENCES, todayISO } from '../../lib/dates'
@@ -80,6 +80,9 @@ export function TransactionForm() {
   const [received, setReceived] = useState('')
   const [category, setCategory] = useState('')
   const [categoryTouched, setCategoryTouched] = useState(false)
+  // Read by the AI category suggestion, which answers after a moment: the person may have picked one by then.
+  const touchedRef = useRef(false)
+  touchedRef.current = categoryTouched
   const [payee, setPayee] = useState('')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(todayISO())
@@ -195,7 +198,14 @@ export function TransactionForm() {
   const guessFromPayee = () => {
     if (categoryTouched || type === 'transfer' || !payee.trim()) return
     const guess = guessCategory(payee, type, rules, history)
-    if (guess && catsFor(type).includes(guess)) setCategory(guess)
+    if (guess && catsFor(type).includes(guess)) return setCategory(guess)
+    // A payee KeyTwo has never seen: ask the on-device AI model, when it's on.
+    const asked = payee
+    void import('../../lib/ai/localModel').then(async (m) => {
+      if (m.useLocalModel.getState().status !== 'ready') return
+      const pick = await m.suggestCategory(asked, catsFor(type).filter((c) => c !== 'Other'))
+      if (pick && !touchedRef.current) setCategory(pick)
+    })
   }
 
   const applyFavorite = (id: string) => {
@@ -630,7 +640,15 @@ export function TransactionForm() {
             )}
             {extras.has('receipts') && (
               <Reveal key="receipts">
-                <ReceiptPicker ids={receipts} onChange={setReceipts} />
+                <ReceiptPicker
+                  ids={receipts}
+                  onChange={setReceipts}
+                  onRead={(g) => {
+                    if (g.amount !== undefined) setAmount(String(fromCentavos(g.amount)))
+                    if (g.payee && !payee.trim()) setPayee(g.payee)
+                    if (g.date) setDate(g.date)
+                  }}
+                />
               </Reveal>
             )}
             {friendsOn && (

@@ -7,3 +7,7 @@ dist
 .vercel
 .env*
 release
+
+# Android release signing key (kept out of git; a copy lives in GitHub secrets)
+signing/*
+!signing/README.md

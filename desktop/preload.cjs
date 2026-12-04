@@ -18,4 +18,17 @@ contextBridge.exposeInMainWorld('keytwoDesktop', {
       ipcRenderer.send('keytwo-sync-response', { id, status: reply.status, body: reply.body })
     })
   },
+  /** Cloud-folder sync: pick or create the sync file (null when cancelled), then read and write it. */
+  cloudPick: (create) => ipcRenderer.invoke('keytwo-cloud-pick', !!create),
+  cloudRead: () => ipcRenderer.invoke('keytwo-cloud-read'),
+  cloudWrite: (text) => ipcRenderer.invoke('keytwo-cloud-write', text),
+  cloudForget: () => ipcRenderer.invoke('keytwo-cloud-forget'),
+  /** App updates (GitHub Releases): { state, version?, progress?, message? } */
+  onUpdate: (fn) => {
+    ipcRenderer.removeAllListeners('keytwo-update')
+    ipcRenderer.on('keytwo-update', (_e, info) => fn(info))
+  },
+  updateState: () => ipcRenderer.invoke('keytwo-update-state'),
+  checkForUpdates: () => ipcRenderer.invoke('keytwo-update-check'),
+  installUpdate: () => ipcRenderer.invoke('keytwo-update-install'),
 })

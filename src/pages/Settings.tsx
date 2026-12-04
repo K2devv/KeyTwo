@@ -1,6 +1,13 @@
+import { isDesktopApp, isNativeApp } from '../lib/native'
 import { Bell, Eye, Monitor, Moon, Palette, Smartphone, Sun, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
+import { ErrorLogSection } from '../components/settings/ErrorLogSection'
+import { CloudSyncSection } from '../components/settings/CloudSyncSection'
+import { AutoCaptureSection } from '../components/settings/AutoCaptureSection'
+import { UpdatesSection } from '../components/settings/UpdatesSection'
+import { updatesSupported } from '../lib/updates'
+import { cloudSyncSupported } from '../lib/cloudSync'
 import { Segmented } from '../components/motion/Segmented'
 import { Stagger, StaggerItem } from '../components/motion/Stagger'
 import { BackupSection } from '../components/settings/BackupSection'
@@ -27,9 +34,8 @@ export function Settings() {
 
   const toggleNotifications = async (on: boolean) => {
     if (!on) return updateSettings({ notifications: false })
-    if (typeof Notification === 'undefined') return toast('This browser can’t show notifications.', { tone: 'error' })
-    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
-    if (permission !== 'granted') return toast('Notifications are blocked. Allow them for this site in your browser settings.', { tone: 'error' })
+    const { askNotificationPermission } = await import('../lib/notify')
+    if (!(await askNotificationPermission())) return toast('Notifications are blocked. Allow them for KeyTwo in your settings.', { tone: 'error' })
     updateSettings({ notifications: true })
     toast('You’ll get a reminder when bills are due')
   }
@@ -96,6 +102,18 @@ export function Settings() {
           </Section>
         )}
 
+        {cloudSyncSupported() && (
+          <Section title="Cloud sync" id="sync">
+            <CloudSyncSection />
+          </Section>
+        )}
+
+        {isNativeApp() && (
+          <Section title="Auto-capture">
+            <AutoCaptureSection />
+          </Section>
+        )}
+
         <Section title="Backups & data">
           <BackupSection />
         </Section>
@@ -103,7 +121,7 @@ export function Settings() {
         <Section title="Reminders">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <Label icon={<Bell size={18} />} title="Bill notifications" hint="A notification when bills are due, shown when you open KeyTwo that day." />
+              <Label icon={<Bell size={18} />} title="Bill notifications" hint={isNativeApp() ? 'Reminders on the due day for bills, debts and paluwagan rounds, even when KeyTwo is closed.' : 'A notification when bills are due, shown when you open KeyTwo that day.'} />
               <Switch checked={settings.notifications} onChange={toggleNotifications} label="Bill notifications" />
             </div>
             <div className="border-t border-line pt-4">
@@ -147,6 +165,16 @@ export function Settings() {
           <RatesSettings />
         </Section>
 
+        {updatesSupported() && (
+          <Section title="App updates" id="updates">
+            <UpdatesSection />
+          </Section>
+        )}
+
+        <Section title="Error log">
+          <ErrorLogSection />
+        </Section>
+
         <Section title="Danger zone">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted">Delete everything KeyTwo stores in this browser.</p>
@@ -157,17 +185,29 @@ export function Settings() {
         </Section>
 
         <StaggerItem>
-          <p className="px-1 text-xs text-dim">KeyTwo v{__APP_VERSION__} · Amounts in Philippine peso (₱) unless a wallet says otherwise</p>
+          <p className="px-1 text-xs text-dim">
+          KeyTwo v{__APP_VERSION__} · Amounts in Philippine peso (₱) unless a wallet says otherwise
+          {!isNativeApp() && !isDesktopApp() && (
+            <>
+              {' · '}
+              <a href="/download" className="text-accent hover:underline">
+                Get the Android and desktop apps
+              </a>
+            </>
+          )}
+        </p>
         </StaggerItem>
       </Stagger>
     </div>
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
     <StaggerItem as="section" className="panel panel-hover p-4 sm:p-5">
-      <h2 className="mb-3 text-base font-semibold">{title}</h2>
+      <h2 id={id} className="mb-3 scroll-mt-24 text-base font-semibold">
+        {title}
+      </h2>
       {children}
     </StaggerItem>
   )

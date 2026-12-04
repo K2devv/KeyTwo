@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "ph.keytwo.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 3
+        versionName "0.3.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +22,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release builds are signed with KeyTwo's own key, so a new APK installs over the old one.
+    // The key never lives in the repository: the "Release" workflow decodes it from a GitHub secret,
+    // and on a PC you point these variables at your copy (see signing/README.md).
+    signingConfigs {
+        release {
+            def keystore = System.getenv("KEYTWO_KEYSTORE")
+            if (keystore) {
+                storeFile file(keystore)
+                storeType "pkcs12"
+                storePassword System.getenv("KEYTWO_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEYTWO_KEY_ALIAS") ?: "keytwo"
+                keyPassword System.getenv("KEYTWO_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            // Off: shrinking can remove KeyTwo's own Android plugins, which are only found at run time.
+            minifyEnabled false
+            if (System.getenv("KEYTWO_KEYSTORE")) signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

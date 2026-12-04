@@ -61,9 +61,9 @@ export function registerServiceWorker() {
 }
 
 /** Shows a system notification, through the service worker when there is one (required on Android). */
-export async function showNotification(title: string, body: string, tag: string) {
+export async function showNotification(title: string, body: string, tag: string, url = '/transactions?view=upcoming') {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-  const options: NotificationOptions = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url: '/transactions?view=upcoming' } }
+  const options: NotificationOptions = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { url } }
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
     if (reg) await reg.showNotification(title, options)

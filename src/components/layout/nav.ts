@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BarChart3, Home, Settings, Sparkles, Target, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, BarChart3, Home, LayoutGrid, Settings, Sparkles, Target, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -33,6 +33,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: '/plan', label: 'Budgets & goals', icon: Target },
       { to: '/reports', label: 'Reports', icon: BarChart3 },
       { to: '/coach', label: 'Coach', icon: Sparkles },
+      { to: '/tools', label: 'Tools', icon: LayoutGrid },
     ],
   },
   {

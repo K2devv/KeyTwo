@@ -16,6 +16,9 @@ const data = (txs: Transaction[], extra: Partial<SyncData> = {}): SyncData => ({
   installments: [],
   favorites: [],
   rules: [],
+  groups: [],
+  paluwagans: [],
+  wishes: [],
   ...extra,
 })
 

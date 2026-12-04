@@ -293,6 +293,9 @@ export function startAutoBackup(): () => void {
       s.installments !== prev.installments ||
       s.favorites !== prev.favorites ||
       s.rules !== prev.rules ||
+      s.groups !== prev.groups ||
+      s.paluwagans !== prev.paluwagans ||
+      s.wishes !== prev.wishes ||
       settingsChanged
     if (!dataChanged) return
     pending = true

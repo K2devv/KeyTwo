@@ -51,13 +51,38 @@ describe('validateBackup', () => {
       security: { pinHash: 'secret', salt: 'salt', autoLockMinutes: 5 },
     }
     const file = makeBackup(data)
-    expect(file.schemaVersion).toBe(4)
+    expect(file.schemaVersion).toBe(5)
     expect(JSON.stringify(file)).not.toContain('secret')
     const back = validateBackup(JSON.parse(JSON.stringify(file)))
     expect(back.goals).toEqual(data.goals)
     expect(back.debts).toEqual(data.debts)
     expect(back.budgets).toEqual(data.budgets)
     expect(back.transactions).toEqual(data.transactions)
+  })
+
+  it('round-trips split groups, paluwagan, wishes and sinking funds, and drops broken ones', () => {
+    const groups = [
+      {
+        id: 'grp',
+        name: 'Baguio trip',
+        members: ['Me', 'Ana', 'Ben'],
+        expenses: [{ id: 'e', label: 'Airbnb', amount: 900000, date: '2026-11-02', paidBy: 'Me', shares: ['Me', 'Ana', 'Ben'] }],
+        settlements: [{ id: 's', from: 'Ana', to: 'Me', amount: 300000, date: '2026-11-05' }],
+        createdAt: '2026-11-01',
+      },
+    ]
+    const paluwagans = [{ id: 'p', name: 'Office', amount: 100000, frequency: 'monthly' as const, start: '2026-01-15', slots: 10, mySlot: 4, paid: [0, 1], received: false, createdAt: '2026-01-01' }]
+    const wishes = [{ id: 'w', name: 'Rice cooker', price: 350000, target: 300000, history: [{ date: '2026-11-01', price: 350000 }], createdAt: '2026-11-01' }]
+    const goals = [{ id: 'f', name: 'LTO registration', target: 200000, saved: 50000, deadline: '2027-03-01', theme: 'ocean' as const, createdAt: '2026-01-01', kind: 'fund' as const, repeat: 'yearly' as const }]
+    const file = makeBackup({ ...validateBackup(base()), groups, paluwagans, wishes, goals, security: { autoLockMinutes: 5 } })
+    const raw = JSON.parse(JSON.stringify(file))
+    raw.groups.push({ id: 'bad', name: 'x', members: [] })
+    raw.paluwagans.push({ id: 'bad', name: 'x', amount: 1, start: '2026-01-01', slots: 3, mySlot: 9 })
+    const back = validateBackup(raw)
+    expect(back.groups).toEqual(groups)
+    expect(back.paluwagans).toEqual(paluwagans)
+    expect(back.wishes).toEqual(wishes)
+    expect(back.goals).toEqual(goals)
   })
 
   it('keeps the default categories for old backups', () => {

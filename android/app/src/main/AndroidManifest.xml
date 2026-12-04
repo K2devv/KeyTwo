@@ -37,6 +37,30 @@
 
         </activity>
 
+        <!-- Home-screen widget: left to spend until payday, and a quick Add button -->
+        <receiver
+            android:name=".KeyTwoWidget"
+            android:exported="false"
+            android:label="KeyTwo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keytwo_widget_info" />
+        </receiver>
+
+        <!-- Auto-capture: reads GCash, Maya and bank notifications (only when turned on in KeyTwo) -->
+        <service
+            android:name=".CaptureListenerService"
+            android:exported="true"
+            android:label="KeyTwo auto-capture"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -56,4 +80,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Bill reminders (Local Notifications): show them, and deliver them on time while the phone sleeps. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

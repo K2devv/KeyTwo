@@ -18,12 +18,16 @@ import type {
   Favorite,
   Goal,
   Installment,
+  Paluwagan,
   Security,
   Settings,
+  SplitGroup,
   Transaction,
   Wallet,
+  Wish,
 } from '../types'
 import { reportSaveFailure, reportSaveOk } from './useSaveStatus'
+import { resetVault, updateMirror, vaultGet, vaultSet } from './vault'
 
 export { validateBackup }
 
@@ -64,7 +68,18 @@ export interface SharedExpense {
   debtIds: string[]
 }
 
+/** The simple lists that are saved and removed whole (barkada groups, paluwagan, wishlist). */
+export interface ItemKinds {
+  groups: SplitGroup
+  paluwagans: Paluwagan
+  wishes: Wish
+}
+
 interface Actions {
+  /** Adds the item, or replaces the one with the same id. */
+  saveItem: <K extends keyof ItemKinds>(kind: K, item: ItemKinds[K]) => void
+  /** Removes it and returns it (for undo). */
+  removeItem: <K extends keyof ItemKinds>(kind: K, id: string) => ItemKinds[K] | null
   addWallet: (w: Omit<Wallet, 'id' | 'order' | 'archived'>) => string
   updateWallet: (id: string, patch: Partial<Omit<Wallet, 'id'>>) => void
   /**
@@ -166,7 +181,7 @@ interface Actions {
 }
 
 export const STORE_KEY = 'keytwo-data'
-export const STORE_VERSION = 4
+export const STORE_VERSION = 5
 
 export const defaultSecurity: Security = { autoLockMinutes: 5 }
 
@@ -189,6 +204,10 @@ export function migratePersisted(persisted: unknown, version: number): Data {
     installments: arr(p.installments),
     favorites: arr(p.favorites),
     rules: arr(p.rules),
+    // v5: barkada split groups, paluwagan and the wishlist.
+    groups: arr(p.groups),
+    paluwagans: arr(p.paluwagans),
+    wishes: arr(p.wishes),
     security: { ...defaultSecurity, ...p.security },
   }
   if (version < 2) data.settings.theme = data.settings.theme ?? 'system'
@@ -206,6 +225,9 @@ const emptyData = (): Data => ({
   installments: [],
   favorites: [],
   rules: [],
+  groups: [],
+  paluwagans: [],
+  wishes: [],
   security: { ...defaultSecurity },
 })
 
@@ -227,19 +249,14 @@ const renameSplits = (t: Transaction, from: string, to: string): Transaction =>
 const safeStorage: StateStorage = {
   getItem: (name) => {
     try {
-      return localStorage.getItem(name)
+      return vaultGet(name)
     } catch {
       return null
     }
   },
   setItem: (name, value) => {
-    if (typeof localStorage === 'undefined') return
-    try {
-      localStorage.setItem(name, value)
-      reportSaveOk()
-    } catch (err) {
-      reportSaveFailure(err)
-    }
+    // Skipped while the encrypted store is still locked (see vault.ts).
+    vaultSet(name, value, (err) => (err ? reportSaveFailure(err) : reportSaveOk()))
   },
   removeItem: (name) => {
     try {
@@ -342,8 +359,21 @@ export const useStore = create<Data & Actions>()(
 
       addTransaction: (tx) => {
         const id = newId()
-        set((s) => ({ transactions: [...s.transactions, { ...tx, id }] }))
+        const { household, displayName } = get().settings
+        const by = household && !tx.planned && !tx.by && displayName.trim() ? displayName.trim() : tx.by
+        set((s) => ({ transactions: [...s.transactions, { ...tx, ...(by ? { by } : {}), id }] }))
         return id
+      },
+      saveItem: (kind, item) =>
+        set((s) => {
+          const list = s[kind] as { id: string }[]
+          const next = list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]
+          return { [kind]: next } as Partial<Data>
+        }),
+      removeItem: (kind, id) => {
+        const found = (get()[kind] as { id: string }[]).find((x) => x.id === id) ?? null
+        if (found) set((s) => ({ [kind]: (s[kind] as { id: string }[]).filter((x) => x.id !== id) }) as Partial<Data>)
+        return found as never
       },
       updateTransaction: (id, patch) =>
         set((s) => ({ transactions: s.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)) })),
@@ -636,7 +666,10 @@ export const useStore = create<Data & Actions>()(
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       toggleBalanceHidden: () => set((s) => ({ settings: { ...s.settings, balanceHidden: !s.settings.balanceHidden } })),
-      updateSecurity: (patch) => set((s) => ({ security: { ...s.security, ...patch } })),
+      updateSecurity: (patch) => {
+        set((s) => ({ security: { ...s.security, ...patch } }))
+        updateMirror(get().security)
+      },
       markBackedUp: () => set((s) => ({ settings: { ...s.settings, lastBackupAt: new Date().toISOString() } })),
 
       loadDemo: () => {
@@ -649,7 +682,10 @@ export const useStore = create<Data & Actions>()(
         get().syncInstallments()
         get().syncCardBills()
       },
-      resetAll: () => set(emptyData()),
+      resetAll: () => {
+        resetVault()
+        set(emptyData())
+      },
       exportData: () => makeBackup(get()),
       importData: (data) => {
         const backup = validateBackup(data)
@@ -675,11 +711,21 @@ export const useStore = create<Data & Actions>()(
         installments: s.installments,
         favorites: s.favorites,
         rules: s.rules,
+        groups: s.groups,
+        paluwagans: s.paluwagans,
+        wishes: s.wishes,
         security: s.security,
       }),
     },
   ),
 )
+
+/** The store as it is saved (same shape the persist middleware writes), for turning encryption on or off. */
+export function persistedJSON(): string {
+  const s = useStore.getState()
+  const { partialize } = useStore.persist.getOptions()
+  return JSON.stringify({ state: partialize ? partialize(s) : s, version: STORE_VERSION })
+}
 
 /**
  * Another tab saved: load its data so this tab never overwrites newer changes with stale state.

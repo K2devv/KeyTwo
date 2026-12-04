@@ -1,4 +1,5 @@
 import type { CategoryRule, CategoryType, Transaction, TxType } from '../types'
+import { matchService, SUBSCRIPTION_CATEGORY } from './subscriptions'
 
 export interface PayeeSuggestion {
   payee: string
@@ -93,12 +94,39 @@ export function matchRule(rules: CategoryRule[], text: string, type: CategoryTyp
   return [...rules].filter((r) => r.type === type && r.match.trim()).sort((a, b) => b.match.length - a.match.length).find((r) => t.includes(norm(r.match)))
 }
 
-/** Category for a payee: your rules first, then the category you've used most with that payee. */
+/** Well-known Philippine payees and the built-in category they usually belong to (whole-word match). */
+const KNOWN_PAYEES: [string, string][] = [
+  ['jollibee|mcdo|mcdonald|kfc|chowking|mang inasal|greenwich|shakeys|max.?s|starbucks|tim hortons|coffee bean|dunkin|krispy kreme|pizza hut|yellow cab|army navy|bonchon|potato corner|jco|tokyo tokyo|foodpanda|grabfood|cafe|restaurant|carinderia|turo.?turo|milk ?tea|samgyup', 'Food & Dining'],
+  ['puregold|sm (super|hyper)market|savemore|robinsons supermarket|landers|s&r|metro mart|walter ?mart|alfamart|7.?eleven|ministop|family ?mart|lawson|palengke|market|grocery|sari.?sari|uncle john', 'Groceries'],
+  ['grab|angkas|joyride|move ?it|jeep|tricycle|lrt|mrt|beep|autosweep|easytrip|petron|shell|caltex|seaoil|phoenix|cleanfuel|parking|toll|bus|p2p|taxi|lalamove|transportify', 'Transport'],
+  ['meralco|maynilad|manila water|pldt|globe|smart|converge|sky ?cable|sky ?fiber|dito|tnt|gomo|cignal|veco|davao light|primewater|load', 'Bills & Utilities'],
+  ['rent|upa|landlord|condo dues|association dues|bedspace|dorm', 'Rent'],
+  ['shopee|lazada|zalora|uniqlo|h&m|sm store|robinsons department|landmark|penshoppe|bench|national book ?store|ace hardware|wilcon|handyman|miniso|daiso|ikea|abenson|anson|power mac|beyond the box|datablitz', 'Shopping'],
+  ['mercury drug|watsons|southstar|rose pharmacy|generika|the generics|tgp|hospital|clinic|doctor|dentist|laboratory|hi.?precision|philhealth|maxicare|intellicare|medicard|optical', 'Health'],
+  ['cinema|sm cinema|ayala cinema|netflix|spotify|steam|playstation|nintendo|timezone|concert|ticketnet|smtickets|klook', 'Entertainment'],
+  ['tuition|school|university|college|academy|review center|enrollment|books', 'Education'],
+  ['cebu pacific|philippine airlines|pal express|airasia|agoda|booking|airbnb|hotel|resort|traveloka|2go|ferry|airport', 'Travel'],
+]
+const KNOWN_RES = KNOWN_PAYEES.map(([words, category]) => ({ re: new RegExp(`(^|[^a-z0-9])(${words})($|[^a-z0-9])`, 'i'), category }))
+
+/** Category from the built-in list of well-known payees, for payees you've never used before. */
+export function knownPayeeCategory(text: string): string | undefined {
+  const t = norm(text)
+  if (!t) return undefined
+  if (matchService(t)) return SUBSCRIPTION_CATEGORY
+  return KNOWN_RES.find(({ re }) => re.test(t))?.category
+}
+
+/**
+ * Category for a payee: your rules first, then the category you've used most with that payee, then
+ * (expenses only) the built-in list of well-known payees.
+ */
 export function guessCategory(text: string, type: CategoryType, rules: CategoryRule[], history: Map<string, PayeeStats>): string | undefined {
   const rule = matchRule(rules, text, type)
   if (rule) return rule.category
   const s = history.get(`${type}:${norm(text)}`)
-  return s ? topCategory(s) : undefined
+  if (s) return topCategory(s)
+  return type === 'expense' ? knownPayeeCategory(text) : undefined
 }
 
 /** Tags used so far, most used first. */

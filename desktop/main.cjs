@@ -6,6 +6,8 @@ const { app, BrowserWindow, Menu, net, protocol, shell } = require('electron')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { startSyncServer } = require('./sync-server.cjs')
+const { startCloudFile } = require('./cloud-file.cjs')
+const { startUpdates } = require('./updates.cjs')
 
 const SCHEME = 'app'
 const HOST = 'keytwo'
@@ -86,6 +88,8 @@ app.whenReady().then(() => {
   serveDist()
   createWindow()
   startSyncServer(() => win)
+  startCloudFile()
+  startUpdates(() => win)
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

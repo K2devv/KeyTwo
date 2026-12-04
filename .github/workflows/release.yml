@@ -1,0 +1,116 @@
+name: Release
+
+# Publishes a KeyTwo version: push a tag like v0.3.0 (or run it from the Actions tab and give the
+# tag). It builds the Windows, macOS and Linux desktop apps and the signed Android APK, then puts
+# them on a GitHub Release with fixed names, so the download page's links always get the newest:
+#   KeyTwo-Setup.exe, KeyTwo-x64.dmg, KeyTwo-arm64.dmg, KeyTwo.AppImage, KeyTwo.apk
+# plus a .sha256 file for each. The desktop app checks these releases for updates.
+#
+# Secrets: KEYTWO_KEYSTORE_BASE64, KEYTWO_KEYSTORE_PASSWORD, KEYTWO_KEY_ALIAS (see signing/README.md).
+# Optional: a repository variable RELEASE_REPO ("owner/repo") and secret RELEASES_TOKEN to publish
+# to another repository, e.g. a public one for downloads when this one is private.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to publish, e.g. v0.3.0
+        required: true
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            files: |
+              release/KeyTwo-Setup.exe
+          - os: macos-latest
+            target: --mac --x64 --arm64
+            files: |
+              release/KeyTwo-*.dmg
+          - os: ubuntu-latest
+            target: --linux
+            files: |
+              release/KeyTwo.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build the signed APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYTWO_KEYSTORE_BASE64 }}
+          KEYTWO_KEYSTORE_PASSWORD: ${{ secrets.KEYTWO_KEYSTORE_PASSWORD }}
+          KEYTWO_KEY_ALIAS: ${{ secrets.KEYTWO_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::The signing key secrets aren't set. See signing/README.md."
+            exit 1
+          fi
+          export KEYTWO_KEYSTORE="$RUNNER_TEMP/keytwo-release.p12"
+          echo "$KEYSTORE_B64" | base64 -d > "$KEYTWO_KEYSTORE"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$KEYTWO_KEYSTORE"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/KeyTwo.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: KeyTwo.apk
+          if-no-files-found: error
+
+  publish:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: for f in *; do sha256sum "$f" | cut -d' ' -f1 > "$f.sha256"; done; ls -la
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
+          REPO: ${{ vars.RELEASE_REPO || github.repository }}
+        run: |
+          gh release create "$TAG" out/* --repo "$REPO" --title "KeyTwo ${TAG#v}" --generate-notes --latest \
+            || gh release upload "$TAG" out/* --repo "$REPO" --clobber

@@ -1,14 +1,15 @@
-import { Fingerprint, KeyRound, Lock } from 'lucide-react'
+import { Fingerprint, KeyRound, Lock, ShieldCheck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { biometricsAvailable, checkPin, hashPin, PIN_PATTERN, randomSalt, registerBiometric } from '../../lib/lock'
 import { useLock } from '../../store/useLock'
-import { useStore } from '../../store/useStore'
+import { persistedJSON, STORE_KEY, useStore } from '../../store/useStore'
+import { disableVault, enableVault, rekeyVault, vaultEnabled } from '../../store/vault'
 import { toast } from '../../store/useToast'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { Switch } from '../ui/Switch'
 
-type Mode = 'set' | 'change' | 'remove'
+type Mode = 'set' | 'change' | 'remove' | 'encrypt' | 'decrypt'
 
 /** App lock settings: PIN, fingerprint / face unlock, and when to lock again. */
 export function SecuritySection() {
@@ -17,6 +18,7 @@ export function SecuritySection() {
   const [mode, setMode] = useState<Mode | null>(null)
   const [bioOK, setBioOK] = useState(false)
   const enabled = !!security.pinHash
+  const encrypted = enabled && vaultEnabled()
   const secure = typeof window !== 'undefined' && window.isSecureContext && !!crypto.subtle
 
   useEffect(() => {
@@ -70,6 +72,19 @@ export function SecuritySection() {
 
       {enabled && (
         <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-3">
+              <ShieldCheck size={18} className="text-muted" />
+              <span>
+                <span className="block text-sm font-medium">Encrypt my data with the PIN</span>
+                <span className="block text-xs text-muted">
+                  Everything saved on this device is encrypted; without the PIN it can't be read. If you forget the PIN, the data can't be recovered, so keep a backup.
+                </span>
+              </span>
+            </span>
+            <Switch checked={encrypted} onChange={(on) => setMode(on ? 'encrypt' : 'decrypt')} label="Encrypt my data with the PIN" />
+          </div>
+          {bioOK && encrypted && <p className="text-xs text-muted">With encryption on, KeyTwo asks for the PIN after a restart; fingerprint or face unlock works after that.</p>}
           {bioOK && (
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-3">
@@ -102,7 +117,9 @@ export function SecuritySection() {
         </>
       )}
       <p className="text-xs text-dim">
-        The lock keeps people who pick up your device out of the app. It does not encrypt the data stored in this browser.
+        {encrypted
+          ? 'Your data is encrypted on this device with a key made from your PIN.'
+          : 'The lock keeps people who pick up your device out of the app. Turn on encryption to also protect the saved data itself.'}
       </p>
       <PinDialog mode={mode} onClose={() => setMode(null)} />
     </div>
@@ -131,6 +148,18 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
     setBusy(true)
     try {
       if (mode !== 'set' && !(await checkPin(current, security.salt, security.pinHash))) return setError('Your current PIN is not right.')
+      if (mode === 'encrypt') {
+        await enableVault(current, security, STORE_KEY, persistedJSON())
+        toast('Your data is now encrypted with your PIN')
+        return onClose()
+      }
+      if (mode === 'decrypt' || (mode === 'remove' && vaultEnabled())) {
+        await disableVault(STORE_KEY, persistedJSON())
+        if (mode === 'decrypt') {
+          toast('Encryption turned off', { tone: 'info' })
+          return onClose()
+        }
+      }
       if (mode === 'remove') {
         useStore.getState().updateSecurity({ pinHash: undefined, salt: undefined, credentialId: undefined })
         toast('App lock turned off', { tone: 'info' })
@@ -140,6 +169,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
       if (pin !== confirm) return setError('The two PINs don’t match.')
       const salt = randomSalt()
       useStore.getState().updateSecurity({ salt, pinHash: await hashPin(pin, salt) })
+      if (vaultEnabled()) await rekeyVault(pin, useStore.getState().security, STORE_KEY, persistedJSON())
       toast(mode === 'set' ? 'App lock is on' : 'PIN changed')
       onClose()
     } finally {
@@ -148,7 +178,8 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
   }
 
   const digits = (set: (v: string) => void) => (e: { target: { value: string } }) => set(e.target.value.replace(/\D/g, '').slice(0, 8))
-  const title = mode === 'set' ? 'Set a PIN' : mode === 'change' ? 'Change PIN' : 'Turn off app lock'
+  const title = { set: 'Set a PIN', change: 'Change PIN', remove: 'Turn off app lock', encrypt: 'Encrypt my data', decrypt: 'Turn off encryption' }[mode ?? 'set']
+  const pinOnly = mode === 'remove' || mode === 'encrypt' || mode === 'decrypt'
 
   return (
     <Modal
@@ -163,7 +194,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
             Cancel
           </Button>
           <Button variant={mode === 'remove' ? 'dangerSolid' : 'primary'} type="submit" form="pin-form" disabled={busy}>
-            {mode === 'remove' ? 'Turn off' : 'Save'}
+            {mode === 'remove' || mode === 'decrypt' ? 'Turn off' : mode === 'encrypt' ? 'Encrypt' : 'Save'}
           </Button>
         </>
       }
@@ -172,7 +203,8 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
         {mode !== 'set' && (
           <input className="field tabular" type="password" inputMode="numeric" autoComplete="current-password" placeholder="Current PIN" value={current} onChange={digits(setCurrent)} aria-label="Current PIN" data-autofocus />
         )}
-        {mode !== 'remove' && (
+        {mode === 'encrypt' && <p className="text-xs text-muted">Enter your PIN to make the encryption key. Export a backup first: if you ever forget the PIN, encrypted data can't be recovered.</p>}
+        {!pinOnly && (
           <>
             <input className="field tabular" type="password" inputMode="numeric" autoComplete="new-password" placeholder="New PIN (4–8 digits)" value={pin} onChange={digits(setPin)} aria-label="New PIN" />
             <input className="field tabular" type="password" inputMode="numeric" autoComplete="new-password" placeholder="Repeat new PIN" value={confirm} onChange={digits(setConfirm)} aria-label="Repeat new PIN" />

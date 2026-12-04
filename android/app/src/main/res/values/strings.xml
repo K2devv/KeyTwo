@@ -4,4 +4,5 @@
     <string name="title_activity_main">KeyTwo</string>
     <string name="package_name">ph.keytwo.app</string>
     <string name="custom_url_scheme">ph.keytwo.app</string>
+    <string name="widget_description">What's left to spend until payday, and a quick Add button</string>
 </resources>

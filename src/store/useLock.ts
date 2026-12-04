@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useStore } from './useStore'
+import { readMirror, vaultLocked } from './vault'
 
 interface LockState {
   locked: boolean
@@ -7,7 +8,7 @@ interface LockState {
   unlock: () => void
 }
 
-const lockEnabled = () => !!useStore.getState().security.pinHash
+const lockEnabled = () => !!useStore.getState().security.pinHash || vaultLocked()
 
 /** Ephemeral lock state. Starts locked whenever a PIN is set (the persisted store hydrates synchronously). */
 export const useLock = create<LockState>()((set) => ({
@@ -26,7 +27,7 @@ export function startAutoLock(): () => void {
       hiddenAt = Date.now()
       return
     }
-    const minutes = useStore.getState().security.autoLockMinutes
+    const minutes = vaultLocked() ? (readMirror()?.autoLockMinutes ?? 5) : useStore.getState().security.autoLockMinutes
     if (hiddenAt !== null && minutes > 0 && Date.now() - hiddenAt >= minutes * 60_000) useLock.getState().lock()
     hiddenAt = null
   }

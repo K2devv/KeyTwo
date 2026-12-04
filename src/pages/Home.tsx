@@ -20,6 +20,7 @@ import { CashflowTrend } from '../components/charts/CashflowTrend'
 import { SpendingBreakdown } from '../components/charts/SpendingBreakdown'
 import { HomeReminders } from '../components/layout/Banners'
 import { HeroBanner } from '../components/layout/HeroBanner'
+import { CaptureInbox } from '../components/capture/CaptureInbox'
 import { Meter } from '../components/ui/Meter'
 import { Stagger, StaggerItem } from '../components/motion/Stagger'
 import { TransactionRow } from '../components/transactions/TransactionRow'
@@ -80,6 +81,7 @@ export function Home() {
   return (
     <div className="space-y-4">
       <HeroBanner />
+      <CaptureInbox />
       <HomeReminders />
       <QuickAdd />
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
 import { TLink } from '../components/ui/TLink'
-import { checkSupport, MODELS, startModel, stopReply, turnOffModel, useLocalModel, writeReply, type ModelSize } from '../lib/ai/localModel'
+import { checkSupport, modelChoices, MODELS, startModel, stopReply, turnOffModel, useLocalModel, writeReply, type ModelSize } from '../lib/ai/localModel'
 import { dropMadeUpAmounts, wantsAdvice } from '../lib/ai/replyText'
 import { answerQuestion, STARTERS, type CoachAnswer, type CoachExtras, type Tone } from '../lib/coachEngine'
 import { buildCoachSummary } from '../lib/coachSummary'
@@ -64,7 +64,7 @@ export function Coach() {
     // Questions the built-in Coach recognises get its exact answer. The AI model (when it's on)
     // answers the rest, and advice questions ("paano…", "how can I…"), from a summary of the
     // user's finances; KeyTwo's own card still shows the exact numbers under it.
-    const useAi = (answer.topic === 'help' || wantsAdvice(q)) && useLocalModel.getState().status === 'ready'
+    const useAi = (answer.topic === 'help' || answer.topic === 'review' || wantsAdvice(q)) && useLocalModel.getState().status === 'ready'
     const history: { role: 'user' | 'assistant'; content: string }[] = []
     for (const t of turns) {
       if (t.role === 'user') history.push({ role: 'user', content: t.text })
@@ -303,7 +303,7 @@ function SmartReplies() {
       )}
       {choosing && m.status === 'off' && (
         <div className="mt-3 space-y-2">
-          {(Object.keys(MODELS) as ModelSize[]).map((k) => (
+          {modelChoices().map((k) => (
             <label key={k} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm ${pick === k ? 'border-accent/60 bg-accent/5' : 'border-line'}`}>
               <input type="radio" name="ai-model" className="mt-1 accent-[var(--color-accent)]" checked={pick === k} onChange={() => setPick(k)} />
               <span>
@@ -314,7 +314,7 @@ function SmartReplies() {
               </span>
             </label>
           ))}
-          <p className="text-xs text-muted">Downloaded once from Hugging Face (open Qwen 2.5 model), then kept on this device. Use Wi-Fi: it’s a big download.</p>
+          <p className="text-xs text-muted">Downloaded once from Hugging Face (open Qwen 3.5 model), then kept on this device. Use Wi-Fi: it’s a big download.</p>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setChoosing(false)}>
               Cancel

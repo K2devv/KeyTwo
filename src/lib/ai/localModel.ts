@@ -13,11 +13,24 @@ import { languageOf, withoutThinking } from './replyText'
  * checked (usesOnlyKnownAmounts) and the built-in answers are never handed to the model to reword.
  */
 
-export type ModelSize = 'light' | 'better'
+export type ModelSize = 'light' | 'better' | 'best'
 
 export const MODELS: Record<ModelSize, { label: string; detail: string; f16: string; f32: string; downloadMB: number }> = {
   light: { label: 'Light', detail: 'Faster, smaller download. Fine for most phones and laptops.', f16: 'Qwen3.5-0.8B-q4f16_1-MLC', f32: 'Qwen3.5-0.8B-q4f32_1-MLC', downloadMB: 600 },
   better: { label: 'Better', detail: 'Clearer answers. Needs a newer computer or phone with more memory.', f16: 'Qwen3.5-2B-q4f16_1-MLC', f32: 'Qwen3.5-2B-q4f32_1-MLC', downloadMB: 1400 },
+  best: {
+    label: 'Best (computers)',
+    detail: 'Understands Taglish best and gives the most useful advice. Needs a computer with a recent graphics chip and 8 GB of memory or more.',
+    f16: 'Qwen3.5-4B-q4f16_1-MLC',
+    f32: 'Qwen3.5-4B-q4f32_1-MLC',
+    downloadMB: 2700,
+  },
+}
+
+/** The biggest model is offered on computers only: phones don't have the memory for it. */
+export function modelChoices(): ModelSize[] {
+  const phone = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !!(window as Window & { Capacitor?: unknown }).Capacitor)
+  return phone ? ['light', 'better'] : ['light', 'better', 'best']
 }
 
 /** Models earlier versions of KeyTwo downloaded; their files are cleared to free the space. */
@@ -154,6 +167,32 @@ export interface ReplyInput {
  * Streams a reply to an open or advice question, answered from the finance summary. Resolves with
  * the full text.
  */
+/**
+ * Picks the most likely category for a payee KeyTwo has never seen, from the user's own categories.
+ * Returns null when the model isn't running or its answer isn't one of the categories.
+ */
+export async function suggestCategory(payee: string, categories: string[]): Promise<string | null> {
+  if (!engine || useLocalModel.getState().status !== 'ready' || !payee.trim() || !categories.length) return null
+  try {
+    const res = await engine.chat.completions.create({
+      messages: [
+        {
+          role: 'system',
+          content: `You sort purchases in the Philippines into categories. Reply with exactly one category name from this list and nothing else:\n${categories.join('\n')}`,
+        },
+        { role: 'user', content: `Payee: ${payee.trim().slice(0, 60)}` },
+      ],
+      temperature: 0,
+      max_tokens: 12,
+      extra_body: { enable_thinking: false },
+    })
+    const text = withoutThinking(res.choices[0]?.message?.content ?? '').trim().toLowerCase().replace(/[."']/g, '')
+    return categories.find((c) => c.toLowerCase() === text) ?? categories.find((c) => text.includes(c.toLowerCase())) ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function writeReply(input: ReplyInput, onText: (text: string) => void): Promise<string> {
   if (!engine) throw new Error('The AI model isn’t running.')
   const facts = input.facts ? `\n\nKeyTwo's own figures for this question:\n${input.facts}` : ''

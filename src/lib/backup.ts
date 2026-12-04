@@ -9,16 +9,20 @@ import type {
   Goal,
   Installment,
   LoanTerms,
+  Paluwagan,
   Settings,
+  SplitGroup,
+  TaxSettings,
   ThemeKey,
   Transaction,
   Wallet,
+  Wish,
 } from '../types'
 import { defaultCategories, withUsedCategories } from './categories'
 import { isISODate, RECURRENCES } from './dates'
 import { THEME_KEYS } from './themes'
 
-export const BACKUP_SCHEMA = 4
+export const BACKUP_SCHEMA = 5
 const KINDS = ['cash', 'bank', 'debit', 'ewallet', 'credit', 'investment', 'asset']
 const TYPES = ['income', 'expense', 'transfer']
 
@@ -57,7 +61,7 @@ export function validateBackup(input: unknown): Restorable {
   if (!isObj(input) || input.app !== 'keytwo') fail('This file is not a KeyTwo backup.')
   const d = input as Record<string, unknown>
   const version = d.schemaVersion ?? 1
-  if (version !== 1 && version !== 3 && version !== BACKUP_SCHEMA) {
+  if (version !== 1 && version !== 3 && version !== 4 && version !== BACKUP_SCHEMA) {
     fail(
       typeof version === 'number' && version > BACKUP_SCHEMA
         ? 'This backup was made by a newer version of KeyTwo. Update the app, then try again.'
@@ -168,6 +172,7 @@ export function validateBackup(input: unknown): Restorable {
       adjustment: raw.adjustment === true || undefined,
       installmentId: str(raw.installmentId),
       installmentIndex: isInt(raw.installmentIndex) && raw.installmentIndex >= 0 ? raw.installmentIndex : undefined,
+      by: typeof raw.by === 'string' && raw.by.trim() ? raw.by.slice(0, 24) : undefined,
     }
   })
 
@@ -206,6 +211,8 @@ export function validateBackup(input: unknown): Restorable {
           deadline: isISODate(raw.deadline) ? raw.deadline : undefined,
           theme: theme(raw.theme),
           createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+          kind: raw.kind === 'fund' ? ('fund' as const) : undefined,
+          repeat: raw.repeat === 'yearly' ? ('yearly' as const) : undefined,
         }
       })
     : []
@@ -314,6 +321,15 @@ export function validateBackup(input: unknown): Restorable {
     emergencyWalletIds: Array.isArray(s.emergencyWalletIds) ? s.emergencyWalletIds.filter((id: unknown): id is string => typeof id === 'string' && walletIds.has(id)) : [],
     // Automatic backups need a folder chosen on this device, so they start off after a restore.
     autoBackup: false,
+    weeklyDigest: s.weeklyDigest === true || undefined,
+    spendAlerts: s.spendAlerts === true || undefined,
+    autoCapture: s.autoCapture === true || undefined,
+    tax: taxSettings(s.tax),
+    netWorthGoal:
+      isObj(s.netWorthGoal) && isPosInt(s.netWorthGoal.target)
+        ? { target: s.netWorthGoal.target, by: isISODate(s.netWorthGoal.by) ? s.netWorthGoal.by : undefined }
+        : undefined,
+    household: s.household === true || undefined,
   }
 
   return {
@@ -327,7 +343,88 @@ export function validateBackup(input: unknown): Restorable {
     installments,
     favorites,
     rules,
+    groups: arr(d.groups).flatMap(splitGroup),
+    paluwagans: arr(d.paluwagans).flatMap(paluwagan),
+    wishes: arr(d.wishes).flatMap(wish),
   }
+}
+
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+const name24 = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : undefined)
+const created = (v: unknown) => (typeof v === 'string' ? v : new Date().toISOString())
+
+function taxSettings(raw: unknown): TaxSettings | undefined {
+  if (!isObj(raw)) return undefined
+  return {
+    enabled: raw.enabled === true,
+    regime: raw.regime === 'graduated' ? 'graduated' : '8',
+    categories: arr(raw.categories).filter((c): c is string => typeof c === 'string'),
+  }
+}
+
+function splitGroup(raw: unknown): SplitGroup[] {
+  if (!isObj(raw) || !str(raw.id) || !name24(raw.name)) return []
+  const members = [...new Set(arr(raw.members).map(name24).filter((m): m is string => !!m))]
+  if (members.length < 1) return []
+  const known = new Set(members)
+  return [
+    {
+      id: raw.id as string,
+      name: name24(raw.name)!,
+      members,
+      expenses: arr(raw.expenses).flatMap((e) => {
+        if (!isObj(e) || !str(e.id) || !isPosInt(e.amount) || !isISODate(e.date) || !known.has(e.paidBy as string)) return []
+        const shares = arr(e.shares).filter((m): m is string => typeof m === 'string' && known.has(m))
+        return shares.length ? [{ id: e.id as string, label: name24(e.label) ?? 'Expense', amount: e.amount, date: e.date, paidBy: e.paidBy as string, shares }] : []
+      }),
+      settlements: arr(raw.settlements).flatMap((x) =>
+        isObj(x) && str(x.id) && isPosInt(x.amount) && isISODate(x.date) && known.has(x.from as string) && known.has(x.to as string) && x.from !== x.to
+          ? [{ id: x.id as string, from: x.from as string, to: x.to as string, amount: x.amount, date: x.date }]
+          : [],
+      ),
+      archived: raw.archived === true || undefined,
+      createdAt: created(raw.createdAt),
+    },
+  ]
+}
+
+const FREQS = ['weekly', 'biweekly', 'semimonthly', 'monthly']
+
+function paluwagan(raw: unknown): Paluwagan[] {
+  if (!isObj(raw) || !str(raw.id) || !name24(raw.name) || !isPosInt(raw.amount) || !isISODate(raw.start)) return []
+  if (!isPosInt(raw.slots) || raw.slots > 60 || !isPosInt(raw.mySlot) || raw.mySlot > raw.slots) return []
+  const slots = raw.slots
+  return [
+    {
+      id: raw.id as string,
+      name: name24(raw.name)!,
+      amount: raw.amount,
+      frequency: FREQS.includes(raw.frequency as string) ? (raw.frequency as Paluwagan['frequency']) : 'monthly',
+      start: raw.start,
+      slots,
+      mySlot: raw.mySlot,
+      paid: [...new Set(arr(raw.paid).filter((n): n is number => isInt(n) && n >= 0 && n < slots))].sort((a, b) => a - b),
+      received: raw.received === true,
+      createdAt: created(raw.createdAt),
+    },
+  ]
+}
+
+function wish(raw: unknown): Wish[] {
+  if (!isObj(raw) || !str(raw.id) || !name24(raw.name) || !isPosInt(raw.price)) return []
+  return [
+    {
+      id: raw.id as string,
+      name: name24(raw.name)!,
+      price: raw.price,
+      target: isPosInt(raw.target) ? raw.target : undefined,
+      store: name24(raw.store),
+      url: typeof raw.url === 'string' && /^https?:\/\//.test(raw.url) ? raw.url.slice(0, 500) : undefined,
+      history: arr(raw.history).flatMap((h) => (isObj(h) && isISODate(h.date) && isPosInt(h.price) ? [{ date: h.date, price: h.price }] : [])),
+      bought: raw.bought === true || undefined,
+      createdAt: created(raw.createdAt),
+    },
+  ]
 }
 
 function loanTerms(raw: unknown): LoanTerms | undefined {

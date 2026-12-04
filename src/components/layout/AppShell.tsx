@@ -1,4 +1,4 @@
-import { BarChart3, Settings, Sparkles, TrendingUp } from 'lucide-react'
+import { BarChart3, LayoutGrid, Settings, Sparkles, TrendingUp } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Suspense, useLayoutEffect } from 'react'
 import { useLocation, useOutlet } from 'react-router-dom'
@@ -52,6 +52,9 @@ export function AppShell() {
             </TLink>
             <TLink to="/coach" aria-label="Coach" className="grid size-9 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink">
               <Sparkles size={19} />
+            </TLink>
+            <TLink to="/tools" aria-label="Tools" className="grid size-9 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink">
+              <LayoutGrid size={19} />
             </TLink>
             <TLink to="/settings" aria-label="Settings" className="grid size-9 place-items-center rounded-full text-muted transition-transform hover:rotate-45 hover:bg-card-2 hover:text-ink">
               <Settings size={19} />

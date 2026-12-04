@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { deviceId } from '../store/autoBackup'
 import { useStore } from '../store/useStore'
-import type { BackupFile } from '../types'
+import type { BackupFile, ReceiptFile } from '../types'
+import { BACKUP_SCHEMA } from './backup'
 import { fromBase64, toBase64 } from './crypto'
-import { kvDelete, kvGet, kvSet } from './files'
+import { filesSupported, getReceipt, kvDelete, kvGet, kvSet, receiptsForBackup, restoreReceipts } from './files'
 import { isDesktopApp, isNativeApp } from './native'
 import { keepDeviceSettings, mergeData, type MergeStats, type SyncData } from './syncMerge'
 
@@ -15,7 +16,7 @@ import { keepDeviceSettings, mergeData, type MergeStats, type SyncData } from '.
  * data (encrypted with that key, AES-GCM) to the desktop app, which merges it with its own data
  * (see syncMerge), keeps the result and sends it back for the phone to keep too. The key never
  * travels over the network, so nobody else on the Wi-Fi can read or change the data.
- * Receipt photos stay on the device where they were taken.
+ * Receipt photos travel too, a batch at a time (see `receiptExchange`).
  */
 
 const KEY_STORE = 'keytwo-lan-key'
@@ -23,6 +24,9 @@ const DEVICES_STORE = 'keytwo-lan-devices'
 const PAIR_STORE = 'keytwo-lan-pair'
 const PHONE_SYNCED = 'keytwo-lan-synced'
 const PAIR_PREFIX = 'keytwo-pair:'
+const PHONE_WANT = 'keytwo-lan-want'
+/** Photos per message, so one sync stays well under the server's size limit. */
+const RECEIPT_BATCH = 12
 
 interface DesktopBridge {
   syncInfo: () => Promise<{ port: number | null; addresses: string[]; computerName: string }>
@@ -64,12 +68,29 @@ interface PhoneMessage {
   /** First sync only: `replace` = the phone takes the computer's data as it is. */
   mode: 'merge' | 'replace'
   data: SyncData
+  /** Photos the phone has, and the ones the computer asked for last time. */
+  receipts?: { have: string[]; files: ReceiptFile[] }
 }
 interface DesktopReply {
   v: 1
   computerName: string
   data: SyncData
   stats: MergeStats
+  /** Photos for the phone, and the ids the computer would like next time. `more` = another batch is waiting. */
+  receipts?: { files: ReceiptFile[]; want: string[]; more: boolean }
+}
+
+// ---------- receipt photos ----------
+
+/** Receipt photo ids the data points to. */
+const referenced = (d: SyncData) => [...new Set(d.transactions.flatMap((t) => t.receipts ?? []))]
+
+/** Which of these photos are stored on this device. */
+async function storedReceipts(ids: string[]): Promise<string[]> {
+  if (!filesSupported()) return []
+  const out: string[] = []
+  for (const id of ids) if (await getReceipt(id).catch(() => null)) out.push(id)
+  return out
 }
 
 // ---------- applying data ----------
@@ -77,17 +98,17 @@ interface DesktopReply {
 const sameJSON = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** This device's data (plain values only: the store also holds its action functions). */
-function currentPayload(): SyncData {
+export function currentPayload(): SyncData {
   const s = useStore.getState()
-  return { wallets: s.wallets, transactions: s.transactions, settings: s.settings, categories: s.categories, budgets: s.budgets, goals: s.goals, debts: s.debts, installments: s.installments, favorites: s.favorites, rules: s.rules }
+  return { wallets: s.wallets, transactions: s.transactions, settings: s.settings, categories: s.categories, budgets: s.budgets, goals: s.goals, debts: s.debts, installments: s.installments, favorites: s.favorites, rules: s.rules, groups: s.groups, paluwagans: s.paluwagans, wishes: s.wishes }
 }
 
 /** Puts merged data into this device, keeping its own device-only settings. Skips it when nothing changed. */
-function applyMerged(merged: SyncData) {
+export function applyMerged(merged: SyncData) {
   const st = useStore.getState()
   const next = keepDeviceSettings(merged, st.settings)
   if (sameJSON(next, currentPayload())) return false
-  const file: BackupFile = { app: 'keytwo', schemaVersion: 4, exportedAt: new Date().toISOString(), ...next }
+  const file: BackupFile = { app: 'keytwo', schemaVersion: BACKUP_SCHEMA, exportedAt: new Date().toISOString(), ...next }
   st.importData(file)
   return true
 }
@@ -168,7 +189,20 @@ export function hostSync() {
       await kvSet(`sync-base:${msg.deviceId}`, result)
       rememberDevice({ id: msg.deviceId, name: msg.deviceName, lastSync: new Date().toISOString() })
       const info = await b.syncInfo()
-      const reply: DesktopReply = { v: 1, computerName: info.computerName, data: result, stats }
+      let receipts: DesktopReply['receipts']
+      if (msg.receipts && filesSupported()) {
+        await restoreReceipts(msg.receipts.files).catch(() => 0)
+        const refs = referenced(result)
+        const mine = new Set(await storedReceipts(refs))
+        const phoneHas = new Set(msg.receipts.have)
+        const toPhone = refs.filter((id) => mine.has(id) && !phoneHas.has(id))
+        receipts = {
+          files: await receiptsForBackup(toPhone.slice(0, RECEIPT_BATCH)),
+          want: refs.filter((id) => !mine.has(id) && phoneHas.has(id)),
+          more: toPhone.length > RECEIPT_BATCH,
+        }
+      }
+      const reply: DesktopReply = { v: 1, computerName: info.computerName, data: result, stats, receipts }
       return { status: 200, body: await seal(key, reply) }
     } catch (err) {
       return { status: 500, body: `Sync failed on the computer: ${err instanceof Error ? err.message : String(err)}` }
@@ -248,12 +282,22 @@ export function syncNow(mode: 'merge' | 'replace' = 'merge', quiet = false): Pro
       }
       const key = await aesKey(pairing.key)
       const hasBase = !!localStorage.getItem(PHONE_SYNCED)
-      const msg: PhoneMessage = { v: 1, deviceId: deviceId(), deviceName: phoneName(), sentAt: new Date().toISOString(), hasBase, mode: hasBase ? 'merge' : mode, data: currentPayload() }
+      const data = currentPayload()
+      const want: string[] = JSON.parse(localStorage.getItem(PHONE_WANT) ?? '[]')
+      const receipts = filesSupported() ? { have: await storedReceipts(referenced(data)), files: await receiptsForBackup(want.slice(0, RECEIPT_BATCH)) } : undefined
+      const msg: PhoneMessage = { v: 1, deviceId: deviceId(), deviceName: phoneName(), sentAt: new Date().toISOString(), hasBase, mode: hasBase ? 'merge' : mode, data, receipts }
       const res = await fetch(`http://${host}:${pairing.port}/sync`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: await seal(key, msg), signal: AbortSignal.timeout(30_000) })
       if (res.status === 401) throw new Error('The computer no longer recognizes this phone. Scan its pairing code again.')
       if (!res.ok) throw new Error(`The computer couldn’t sync (error ${res.status}).`)
       const reply = await open<DesktopReply>(key, await res.text())
       applyMerged(reply.data)
+      if (reply.receipts) {
+        await restoreReceipts(reply.receipts.files).catch(() => 0)
+        localStorage.setItem(PHONE_WANT, JSON.stringify(reply.receipts.want))
+        // More photos to move: go again in a moment.
+        const sentAgain = reply.receipts.want.length > 0 && reply.receipts.want.every((id) => want.includes(id))
+        if (reply.receipts.more || (reply.receipts.want.length && !sentAgain)) setTimeout(() => void syncNow('merge', true), 1500)
+      }
       const now = new Date().toISOString()
       localStorage.setItem(PHONE_SYNCED, now)
       if (reply.computerName && reply.computerName !== pairing.computerName) savePairing({ ...pairing, computerName: reply.computerName })

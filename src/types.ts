@@ -100,6 +100,8 @@ export interface Transaction {
   installmentId?: string
   /** 0-based month of that plan. */
   installmentIndex?: number
+  /** Household mode: who recorded it. */
+  by?: string
 }
 
 export interface TxSplit {
@@ -141,6 +143,77 @@ export interface Goal {
   /** Target date, YYYY-MM-DD. */
   deadline?: string
   theme: ThemeKey
+  createdAt: string
+  /** 'fund' = a sinking fund (cash envelope) for a cost that comes back, e.g. registration or school fees. */
+  kind?: 'goal' | 'fund'
+  /** Sinking funds: the cost comes back every year, so the deadline moves a year ahead once it's paid. */
+  repeat?: 'yearly'
+}
+
+/** Barkada split: a group or trip whose shared costs are split between people. */
+export interface SplitGroup {
+  id: string
+  name: string
+  /** Everyone in the group. The first name is you. */
+  members: string[]
+  expenses: GroupExpense[]
+  settlements: GroupSettlement[]
+  archived?: boolean
+  createdAt: string
+}
+
+export interface GroupExpense {
+  id: string
+  label: string
+  /** Integer centavos. */
+  amount: number
+  date: string
+  paidBy: string
+  /** Who shares this cost, equally. */
+  shares: string[]
+}
+
+export interface GroupSettlement {
+  id: string
+  from: string
+  to: string
+  /** Integer centavos. */
+  amount: number
+  date: string
+}
+
+/** A paluwagan (rotating savings group): everyone pays each round and one member takes the pot. */
+export interface Paluwagan {
+  id: string
+  name: string
+  /** Your contribution per round, centavos. */
+  amount: number
+  frequency: 'weekly' | 'biweekly' | 'semimonthly' | 'monthly'
+  /** First round's date, YYYY-MM-DD. */
+  start: string
+  /** Number of slots (= rounds). */
+  slots: number
+  /** Your payout round, 1-based. */
+  mySlot: number
+  /** Rounds you've paid, 0-based. */
+  paid: number[]
+  received: boolean
+  createdAt: string
+}
+
+/** Something to buy later, with the price you'd pay and how it has moved. */
+export interface Wish {
+  id: string
+  name: string
+  /** Current price, centavos. */
+  price: number
+  /** Buy when it drops to this, centavos. */
+  target?: number
+  store?: string
+  url?: string
+  /** Price checks, oldest first. */
+  history: { date: string; price: number }[]
+  bought?: boolean
   createdAt: string
 }
 
@@ -255,6 +328,26 @@ export interface Settings {
   emergencyWalletIds: string[]
   /** Save a backup to the chosen folder automatically (browsers with folder access only). */
   autoBackup: boolean
+  /** Monday "where did my money go" summary. */
+  weeklyDigest?: boolean
+  /** Warn about spending far above your usual. */
+  spendAlerts?: boolean
+  /** Android: turn GCash, Maya and bank notifications into drafts to confirm. */
+  autoCapture?: boolean
+  /** Freelancer tax helper. */
+  tax?: TaxSettings
+  /** Net-worth target, centavos, and the date you'd like to reach it. */
+  netWorthGoal?: { target: number; by?: string }
+  /** Shared budget with a partner or household: each person's entries are marked with their name. */
+  household?: boolean
+}
+
+export interface TaxSettings {
+  enabled: boolean
+  /** '8' = 8% flat on gross above ₱250,000; 'graduated' = income tax table after 40% optional deduction. */
+  regime: '8' | 'graduated'
+  /** Income categories that count as business income (empty = every income except transfers in). */
+  categories: string[]
 }
 
 /** Everything the app stores. `security` is never exported. */
@@ -269,6 +362,9 @@ export interface AppData {
   installments: Installment[]
   favorites: Favorite[]
   rules: CategoryRule[]
+  groups: SplitGroup[]
+  paluwagans: Paluwagan[]
+  wishes: Wish[]
   security: Security
 }
 
@@ -276,9 +372,10 @@ export interface BackupFile extends Omit<AppData, 'security'> {
   app: 'keytwo'
   /**
    * 1 = wallets/transactions/settings only (v0.1); 3 = adds categories, budgets, goals, debts;
-   * 4 = adds installments, favourites, rules, splits, tags, currencies and receipt photos.
+   * 4 = adds installments, favourites, rules, splits, tags, currencies and receipt photos;
+   * 5 = adds split groups, paluwagan, wishlist, sinking funds and tax settings.
    */
-  schemaVersion: 1 | 3 | 4
+  schemaVersion: 1 | 3 | 4 | 5
   exportedAt: string
   /** Receipt photos, base64, when the backup includes them. */
   receiptFiles?: ReceiptFile[]

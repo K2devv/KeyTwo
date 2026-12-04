@@ -263,7 +263,7 @@ async function requestLocalNetwork() {
 }
 
 /** Camera QR scanner (getUserMedia + jsQR), for the pairing code. */
-function Scanner({ open, onClose, onCode }: { open: boolean; onClose: () => void; onCode: (text: string) => void }) {
+export function Scanner({ open, onClose, onCode }: { open: boolean; onClose: () => void; onCode: (text: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState('')
   const found = useRef(onCode)

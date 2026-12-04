@@ -11,7 +11,7 @@ import { useStore } from './store/useStore'
 import { DUR } from './lib/motion'
 
 // Pages are code-split (see lib/routes); AppShell shows a skeleton while a chunk loads.
-const { Home, Wallets, WalletDetail, Transactions, Income, Plan, Reports, Coach, Settings } = pages
+const { Home, Wallets, WalletDetail, Transactions, Income, Plan, Reports, Coach, Tools, Settings } = pages
 
 export default function App() {
   const onboarded = useStore((s) => s.settings.onboarded)
@@ -44,6 +44,8 @@ export default function App() {
                   <Route path="plan" element={<Plan />} />
                   <Route path="reports" element={<Reports />} />
                   <Route path="coach" element={<Coach />} />
+                  <Route path="tools" element={<Tools />} />
+                  <Route path="tools/:tool" element={<Tools />} />
                   <Route path="settings" element={<Settings />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>

@@ -21,14 +21,18 @@ npm run desktop:build # build the installer for this computer into release/
 
 `android/` is a Capacitor project that wraps the same web build. You don't need Android Studio: the **Android app** workflow (`.github/workflows/android.yml`) builds an installable APK on GitHub. Run it from the Actions tab and download `KeyTwo-android` from the run's Artifacts, then open the APK on your phone (allow installing from your browser or Files app when asked). In the app, KeyTwo shows up in the share sheet for texts and images.
 
+### Releases and downloads
+
+Push a version tag (`git tag v0.3.0 && git push origin v0.3.0`) and the **Release** workflow (`.github/workflows/release.yml`) builds every app and publishes a GitHub Release with fixed file names (`KeyTwo-Setup.exe`, `KeyTwo-arm64.dmg`, `KeyTwo-x64.dmg`, `KeyTwo.AppImage`, `KeyTwo.apk`) and a SHA-256 file for each. The download page at **/download** (`public/download/index.html`) links to the newest of each. The Android APK is signed with KeyTwo's own release key, so new versions install over the old one; the key is kept out of git, see `signing/README.md`. The repository (or the one named by the `RELEASE_REPO` variable) must be public for the download links and update checks to work.
+
 ### Desktop app
 
-`desktop/main.cjs` is an Electron app that shows the same build from its own `app://keytwo` address, so its data is separate from the browser's. The **Desktop app** workflow (`.github/workflows/desktop.yml`) builds a Windows installer, a macOS .dmg and a Linux AppImage; download them from the run's Artifacts. They aren't code-signed, so Windows shows "Windows protected your PC" (choose *More info* → *Run anyway*) and macOS needs right-click → *Open* the first time.
+`desktop/main.cjs` is an Electron app that shows the same build from its own `app://keytwo` address, so its data is separate from the browser's. The **Desktop app** workflow (`.github/workflows/desktop.yml`) builds a Windows installer, a macOS .dmg and a Linux AppImage; download them from the run's Artifacts. The desktop app checks the GitHub Releases for new versions (`desktop/updates.cjs`); on Windows it downloads the installer, checks its SHA-256 and installs it. They aren't code-signed, so Windows shows "Windows protected your PC" (choose *More info* → *Run anyway*) and macOS needs right-click → *Open* the first time.
 
 
 ## Screens
 
-- **Home**: reminders (bills due today or overdue, debts due soon, overdue backup), **quick add** (one-tap favourites), net balance with a 30-day trend, next income, next due bill, days left in the pay cycle, available and daily budget, wallet stack, recent activity, the **payday forecast** (“Will I make it to payday?”), **insights**, budgets & goals and the emergency fund at a glance, month overview.
+- **Home**: on Android, **captured payments** from GCash, Maya and bank notifications waiting for one tap to add; reminders (bills due today or overdue, debts due soon, overdue backup), **quick add** (one-tap favourites), net balance with a 30-day trend, next income, next due bill, days left in the pay cycle, available and daily budget, wallet stack, recent activity, the **payday forecast** (“Will I make it to payday?”), **insights**, budgets & goals and the emergency fund at a glance, month overview.
 - **Wallets**: net worth (assets − liabilities), wallet cards (hold to drag and reorder), grid/list view, filter, archive. Each card shows its type (Bank account, Debit card, Credit card, E-wallet, Cash, Investment, Asset) and, when chosen, the bank / e-wallet / card issuer's logo. Wallets can hold **another currency** (USD, JPY, AED…) and show their peso value.
 - **Wallet detail**: one wallet's balance, monthly in/out, upcoming items and history. **Check balance** records the difference from your bank app as an adjustment; investments and assets get **Update value** and, for time deposits, the estimated value at maturity. Credit cards with a billing cycle also show the last statement balance, what is still due and installments still to be billed.
 - **Transactions**: History, Upcoming and **Calendar** tabs, with search (payee, note, wallet, amount or #tag), filters (including tag and a custom date range) and **Select** for editing many at once (category, wallet, tag, delete, with one Undo).
@@ -36,7 +40,8 @@ npm run desktop:build # build the installer for this computer into release/
 - **Plan**: **budgets** per category, monthly or **per pay cycle**, with optional **rollover** (warnings at 80% and when over); the **emergency fund** meter and **savings goals** (linked to a wallet or tracked by hand, with a per-payday amount to set aside); **debts & loans** (*utang*) both ways with partial repayments, **loans with interest** (diminishing or add-on, with the full payment schedule) and **card installments**.
 - **Reports**: **net worth over time** (1 year, 3 years or all, with a table view), month vs month by category, a year view, **spending by tag**, top payees and a six-month category trend.
 - **Coach**: ask about your money in your own words, English or Taglish (“Can I afford ₱15,000?”, “aabot ba hanggang sahod?”, “how should I split my 13th month?”). It answers on the device from your own numbers (pay cycle, budgets, bills, emergency fund, debts, goals) with a verdict, the figures behind it and a tip. Free, offline, nothing sent anywhere. **Smart replies** (optional) add a small AI model that runs on the device (Qwen 3.5 through WebLLM and WebGPU; Light ≈ 600 MB or Better ≈ 1.4 GB download, once): it answers questions the built-in Coach doesn't know and advice questions ("paano…", "how can I…") from a summary of your finances, in simple English, with KeyTwo's own figures shown underneath. Sentences with a peso amount KeyTwo never gave it are removed. It needs a device with WebGPU (recent Chrome/Edge, the desktop app, newer Android phones).
-- **Settings**: **Wi-Fi sync** between the desktop app and the Android app, name, theme, hide balances, **app lock** (PIN, plus fingerprint / face unlock where the device supports it), **automatic backups** to a folder, password-protected backup and restore, **CSV export and import**, bill notifications, **calendar export**, low-balance warning, install the app, **categories** and **auto-category rules**, favourites, exchange rates, demo data, reset.
+- **Tools**: payday routine, weekly digest and unusual-spending alerts, subscriptions and price increases, sinking funds, **barkada split**, **paluwagan**, wishlist and price watch, credit card helper, net-worth goal, remittances, then-vs-now prices, freelancer tax (8% vs graduated, BIR deadlines) and the shared household budget.
+- **Settings**: **Wi-Fi sync**, **cloud sync** (an encrypted file in Google Drive, OneDrive or Dropbox for devices on different networks), **auto-capture** (Android), **app updates** (desktop and Android), the **error log**, between the desktop app and the Android app, name, theme, hide balances, **app lock** (PIN, plus fingerprint / face unlock where the device supports it), **automatic backups** to a folder, password-protected backup and restore, **CSV export and import**, bill notifications, **calendar export**, low-balance warning, install the app, **categories** and **auto-category rules**, favourites, exchange rates, demo data, reset.
 
 ## Interactions
 
@@ -84,7 +89,7 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 ## Your data
 
 - Everything is stored in this browser only. Open tabs stay in sync, and if the browser refuses to save (storage full or blocked) a red banner says so and offers a backup.
-- **Backups** (JSON, schema 4) restore everything except the app lock, receipt photos included. Imports are checked thoroughly (wallet references, dates, amounts, repeat settings, splits, currencies) and older v1/v3 backups are upgraded. Home reminds you when the last backup is more than 14 days old.
+- **Backups** (JSON, schema 5) restore everything except the app lock, receipt photos included. Imports are checked thoroughly (wallet references, dates, amounts, repeat settings, splits, currencies) and older v1/v3 backups are upgraded. Home reminds you when the last backup is more than 14 days old.
 - **Automatic backups** (Chrome and Edge on a computer): pick a folder, ideally one your cloud drive syncs, and KeyTwo saves a backup there a few seconds after each change, one file per day, keeping the last 14 days.
 - **Using two computers**: pick the same synced folder on both. When the other computer saved newer data, KeyTwo stops backing up and asks whether to load it or keep this device's, so neither copy silently overwrites the other.
 - **Password-protected backups** use AES-256-GCM with a key from PBKDF2-SHA256 (310,000 rounds). A forgotten password can't be recovered. For automatic backups only a non-extractable key is kept on the device, never the password.
@@ -92,8 +97,11 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - **Receipt photos** are shrunk and kept in this browser's IndexedDB, not in localStorage. Photos no transaction uses any more are cleaned up after a day.
 - **Calendar export** (.ics) puts bills, paydays and loan payments in your phone's calendar with reminders, so you're reminded even when KeyTwo is closed. Downloading again updates the same events.
 - **CSV** export is for spreadsheets (with tags, splits and foreign amounts). CSV import reads KeyTwo's own export and most bank / e-wallet statements (Date plus Amount, or Debit/Credit columns), fills categories from your rules and history, skips rows that are already recorded, and previews everything first.
-- The **app lock** keeps people who pick up your device out of the app. It does not encrypt the data in localStorage.
-- Notifications for due bills appear only while the app is open: there is no server to send them otherwise. Use the calendar export for reminders when it's closed.
+- The **app lock** keeps people who pick up your device out of the app. Turn on *Encrypt my data with the PIN* and the saved data is encrypted too (AES-GCM, key from the PIN with PBKDF2); a forgotten PIN can't be recovered, so keep a backup.
+- **Cloud sync**: one device makes a sync key (shown as a code and QR) and a sync file in a cloud-drive folder; other devices join with the code. The file is encrypted with that key, so the cloud service only stores unreadable bytes. Receipt photos stay out of it (Wi-Fi sync carries them).
+- **Reminders**: the Android app schedules phone notifications for bills, debts, paluwagan rounds and the Monday digest, even when it's closed. In a browser they appear only while the app is open; use the calendar export there.
+- **Auto-capture** (Android, off by default) reads only notifications from known money apps and bank texts, never one-time codes, and only offers drafts: nothing is recorded without your tap.
+- The **error log** (Settings) keeps the last 100 errors on the device, with amounts and names removed, for you to export and send if something breaks.
 
 ## Code map
 
@@ -108,7 +116,12 @@ Colour tokens live in `src/index.css`; the timing tokens (`--dur-*` in CSS, `SNA
 - `src/lib/coachEngine.ts`: Coach (topic detection, amount parsing and the answers; tested in `coachEngine.test.ts`)
 - `src/lib/native.ts`, `capacitor.config.ts`, `android/`: the Android app and its share-sheet plugin
 - `desktop/`: the desktop app (Electron); packaging settings are under `build` in `package.json`
-- `src/store/useStore.ts`: persisted state (schema v4), actions, migrations and cross-tab sync
+- `src/lib/tools.ts`, `src/components/tools/`, `src/pages/Tools.tsx`: the Tools screens (split, paluwagan, wishlist, tax, cards, digest and the rest; tested in `tools.test.ts`)
+- `src/lib/notify.ts`, `src/lib/notifyEffects.ts`: phone reminders, the weekly digest and spending alerts
+- `src/lib/receiptOcr.ts`: on-device receipt reading (Tesseract)
+- `src/lib/cloudSync.ts`, `src/store/vault.ts`, `src/lib/errorLog.ts`, `src/lib/updates.ts`: cloud sync, PIN encryption, the error log and app updates
+- `src/lib/autoCapture.ts`, `src/lib/widget.ts`: Android auto-capture and the home-screen widget (Java side in `android/app/src/main/java/ph/keytwo/app/`)
+- `src/store/useStore.ts`: persisted state (schema v5), actions, migrations and cross-tab sync
 - `public/sw.js`, `public/manifest.webmanifest`: offline support and install; icons come from `python scripts/make-icons.py`
 - `src/components/layout/nav.ts`: sidebar sections; add new screens here
 - `src/lib/themes.ts`: wallet card colours

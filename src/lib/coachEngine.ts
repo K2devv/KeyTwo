@@ -28,7 +28,7 @@ import { suggestBonusSplit, thirteenthMonth } from './payroll'
 
 export type CoachData = Pick<AppData, 'wallets' | 'transactions' | 'settings' | 'budgets' | 'goals' | 'debts'>
 
-export type Topic = 'hello' | 'payday' | 'afford' | 'spending' | 'bonus' | 'budget' | 'debt' | 'emergency' | 'goals' | 'bills' | 'networth' | 'help'
+export type Topic = 'hello' | 'payday' | 'afford' | 'spending' | 'bonus' | 'budget' | 'debt' | 'emergency' | 'goals' | 'bills' | 'networth' | 'review' | 'help'
 
 export type Tone = 'good' | 'warn' | 'bad' | 'info'
 
@@ -50,7 +50,7 @@ export interface CoachExtras {
   monthsWorked?: number
 }
 
-export const STARTERS = ['Will I make it to payday?', 'Can I afford ₱15,000?', 'Where is my money going?', 'How should I split my 13th month?', 'Bills due soon', 'How is my emergency fund?']
+export const STARTERS = ['Month in review', 'Will I make it to payday?', 'Can I afford ₱15,000?', 'Where is my money going?', 'How should I split my 13th month?', 'Bills due soon', 'How is my emergency fund?']
 
 const p = formatPeso
 /** Pesos rounded to the nearest peso, for "about" figures. */
@@ -80,6 +80,7 @@ const has = (q: string, words: string[]) => words.some((w) => q.includes(w))
 export function detectTopic(question: string): Topic {
   const q = ` ${question.toLowerCase().replace(/[’']/g, '')} `
   const amount = parseAmount(question)
+  if (has(q, ['in review', 'review my', 'recap', 'month review', 'how was my month', 'how did i do', 'kumusta ang buwan', 'kamusta ang buwan', 'buod'])) return 'review'
   if (has(q, ['13th', 'thirteenth', 'ika-13', 'bonus'])) return 'bonus'
   if (has(q, ['afford', 'kaya ko', 'kakayanin', 'can i buy', 'should i buy', 'bilhin', 'bibili', 'bumili', 'purchase'])) return 'afford'
   if (amount !== null && has(q, ['buy', 'bili', 'spend', 'gastusin', 'phone', 'laptop', 'gadget', 'trip', 'travel', 'gift', 'pay for'])) return 'afford'
@@ -137,6 +138,8 @@ export function answerQuestion(question: string, d: CoachData, today = new Date(
       return networth(d, c)
     case 'hello':
       return hello(d, c)
+    case 'review':
+      return review(d, c)
     default:
       return {
         topic: 'help',
@@ -215,6 +218,38 @@ function afford(amount: number | null, c: Ctx): CoachAnswer {
     if (left >= 0) tip ??= 'You can afford it, but your emergency fund isn’t full yet. If this isn’t a need, think about topping that up first.'
   }
   return { topic: 'afford', verdict, headline: `Can you afford ${p(amount)}?`, points, tip, link: { to: '/plan', label: 'Plan a goal' }, followUps: ['Will I make it to payday?', 'How is my emergency fund?'] }
+}
+
+/** Month in review: last month early in the month (before the 5th), otherwise this month so far. */
+function review(d: CoachData, c: Ctx): CoachAnswer {
+  const useLast = c.t.getDate() < 5
+  const month = useLast ? subMonths(c.t, 1) : c.t
+  const prev = subMonths(month, 1)
+  const label = useLast ? format(month, 'MMMM') : `${format(month, 'MMMM')} so far`
+  const now = monthTotals(d.transactions, month)
+  const before = monthTotals(d.transactions, prev)
+  if (now.income === 0 && now.expenses === 0) return { topic: 'review', headline: `Nothing recorded for ${label} yet.`, points: [], followUps: STARTERS.slice(1, 4) }
+  const cats = spendingByCategory(d.transactions, month, 3)
+  const prevCats = spendingByCategory(d.transactions, prev, 20)
+  const points = [`Came in: ${p(now.income)}. Went out: ${p(now.expenses)}.`]
+  points.push(now.savings >= 0 ? `Left over: ${p(now.savings)}${now.income > 0 ? ` (${pct(now.savingsRate)} of income)` : ''}.` : `You spent ${p(-now.savings)} more than came in.`)
+  for (const s of cats.slices) {
+    const was = prevCats.slices.find((x) => x.category === s.category)?.amount ?? 0
+    points.push(`${s.category}: ${p(s.amount)}${was > 0 ? `, ${s.amount >= was ? 'up' : 'down'} from ${p(was)} in ${format(prev, 'MMMM')}` : ''}.`)
+  }
+  const over = budgetStatus(d.budgets, d.transactions, d.settings.budgetPeriod, c.t).items.filter((r) => r.left < 0)
+  if (!useLast && over.length) points.push(`Over budget: ${over.map((r) => r.category).join(', ')}.`)
+  const better = before.expenses > 0 && now.expenses < before.expenses && useLast
+  const verdict: CoachAnswer['verdict'] = now.savings < 0 ? { tone: 'bad', label: 'Spent more than earned' } : now.savingsRate >= 0.2 ? { tone: 'good', label: `Saved ${pct(now.savingsRate)}` } : { tone: 'info', label: `Saved ${pct(Math.max(0, now.savingsRate))}` }
+  return {
+    topic: 'review',
+    verdict,
+    headline: `${label}:`,
+    points,
+    tip: better ? `You spent ${p(before.expenses - now.expenses)} less than in ${format(prev, 'MMMM')}. Keep it going.` : cats.slices[0] ? `Your biggest category was ${cats.slices[0].category}. Trimming it a little is the quickest win.` : undefined,
+    link: { to: '/reports', label: 'Open Reports' },
+    followUps: ['Where is my money going?', 'Am I over budget?', 'How is my emergency fund?'],
+  }
 }
 
 function spending(d: CoachData, c: Ctx): CoachAnswer {

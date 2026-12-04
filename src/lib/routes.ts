@@ -30,6 +30,7 @@ export const pages = {
   Plan: lazyPage(() => import('../pages/Plan'), (m) => m.Plan),
   Reports: lazyPage(() => import('../pages/Reports'), (m) => m.Reports),
   Coach: lazyPage(() => import('../pages/Coach'), (m) => m.Coach),
+  Tools: lazyPage(() => import('../pages/Tools'), (m) => m.Tools),
   Settings: lazyPage(() => import('../pages/Settings'), (m) => m.Settings),
 }
 

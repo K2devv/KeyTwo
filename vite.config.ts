@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string; keytwo?: { releaseRepo?: string } }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -24,6 +24,7 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __RELEASE_REPO__: JSON.stringify(pkg.keytwo?.releaseRepo ?? ''),
   },
   test: {
     environment: 'node',

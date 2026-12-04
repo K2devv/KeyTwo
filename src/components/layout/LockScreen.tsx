@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { haptic } from '../../lib/haptics'
 import { checkPin, verifyBiometric } from '../../lib/lock'
 import { useLock } from '../../store/useLock'
-import { useStore } from '../../store/useStore'
+import { STORE_KEY, useStore } from '../../store/useStore'
+import { unlockVault, vaultLocked } from '../../store/vault'
 import { LogoMark } from './Logo'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del']
@@ -22,7 +23,8 @@ export function LockScreen() {
   const tryPin = useCallback(
     async (value: string) => {
       setChecking(true)
-      const ok = await checkPin(value, security.salt, security.pinHash)
+      // Encrypted data: the PIN is checked by decrypting it, then the store loads the real data.
+      const ok = vaultLocked() ? (await unlockVault(value, STORE_KEY)) && (await useStore.persist.rehydrate(), true) : await checkPin(value, security.salt, security.pinHash)
       setChecking(false)
       if (ok) {
         haptic('success')
@@ -46,13 +48,14 @@ export function LockScreen() {
   }
 
   const bio = useCallback(async () => {
-    if (!security.credentialId) return
+    // Biometrics can't produce the encryption key, so encrypted data always needs the PIN after a restart.
+    if (!security.credentialId || vaultLocked()) return
     if (await verifyBiometric(security.credentialId)) unlock()
   }, [security.credentialId, unlock])
 
   // Offer biometrics right away when set up.
   useEffect(() => {
-    if (security.credentialId) void bio()
+    if (security.credentialId && !vaultLocked()) void bio()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Physical keyboard support.

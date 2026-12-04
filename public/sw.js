@@ -71,6 +71,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
 
   // Pages: network first so updates arrive, cached app shell when offline.
+  // The download page (/download) is a separate page, not the app: let it load normally.
+  if (req.mode === 'navigate' && url.pathname.startsWith('/download')) return
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
