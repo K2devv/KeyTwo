@@ -1,5 +1,6 @@
 import { Check, ChevronDown, CircleSlash, Search } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { getInstitution, institutionsFor, type Institution } from '../../lib/institutions'
 import { SNAPPY } from '../../lib/motion'

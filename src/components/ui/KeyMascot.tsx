@@ -1,4 +1,5 @@
-import { AnimatePresence, motion, useAnimate, useReducedMotion, useSpring } from 'motion/react'
+import { AnimatePresence, useAnimate, useReducedMotion, useSpring } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useUI } from '../../store/useUI'
 import { SNAPPY } from '../../lib/motion'

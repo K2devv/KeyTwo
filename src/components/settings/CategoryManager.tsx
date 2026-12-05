@@ -1,5 +1,6 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState, type FormEvent } from 'react'
 import { CATEGORY_COLORS, FALLBACK_CATEGORY } from '../../lib/categories'
 import { SNAPPY } from '../../lib/motion'

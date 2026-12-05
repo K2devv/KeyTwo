@@ -19,6 +19,8 @@ import type {
   Goal,
   Installment,
   Paluwagan,
+  Challenge,
+  Customer,
   Security,
   Settings,
   SplitGroup,
@@ -73,6 +75,8 @@ export interface ItemKinds {
   groups: SplitGroup
   paluwagans: Paluwagan
   wishes: Wish
+  challenges: Challenge
+  customers: Customer
 }
 
 interface Actions {
@@ -181,7 +185,7 @@ interface Actions {
 }
 
 export const STORE_KEY = 'keytwo-data'
-export const STORE_VERSION = 5
+export const STORE_VERSION = 6
 
 export const defaultSecurity: Security = { autoLockMinutes: 5 }
 
@@ -208,6 +212,9 @@ export function migratePersisted(persisted: unknown, version: number): Data {
     groups: arr(p.groups),
     paluwagans: arr(p.paluwagans),
     wishes: arr(p.wishes),
+    // v6: ipon challenges and the business listahan.
+    challenges: arr(p.challenges),
+    customers: arr(p.customers),
     security: { ...defaultSecurity, ...p.security },
   }
   if (version < 2) data.settings.theme = data.settings.theme ?? 'system'
@@ -228,6 +235,8 @@ const emptyData = (): Data => ({
   groups: [],
   paluwagans: [],
   wishes: [],
+  challenges: [],
+  customers: [],
   security: { ...defaultSecurity },
 })
 
@@ -714,6 +723,8 @@ export const useStore = create<Data & Actions>()(
         groups: s.groups,
         paluwagans: s.paluwagans,
         wishes: s.wishes,
+        challenges: s.challenges,
+        customers: s.customers,
         security: s.security,
       }),
     },

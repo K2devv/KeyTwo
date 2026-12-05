@@ -62,14 +62,27 @@ public class CaptureListenerService extends NotificationListenerService {
     private static final Pattern MONEY_WORDS = Pattern.compile("(?i)\\b(received|sent|paid|payment|debited|credited|transfer(red)?|purchase|withdraw(n|al)?|deposit(ed)?|cash ?in|cash ?out|charged|refund(ed)?|spent|bills? ?pay|QR)\\b");
     private static final Pattern CODE_WORDS = Pattern.compile("(?i)\\b(OTP|one[- ]time|verification code|do not share|PIN)\\b");
 
+    /** Whether KeyTwo listens to this app at all: e-wallets, banks and the messaging apps. */
+    static boolean watched(String pkg) {
+        return pkg != null && (MONEY_APPS.contains(pkg) || SMS_APPS.contains(pkg));
+    }
+
+    /**
+     * Whether a notification from a watched app is kept as a draft: it must mention a peso amount
+     * and a payment word, and must never be a one-time code. Plain Java, so it has unit tests.
+     */
+    static boolean worthKeeping(String pkg, String body) {
+        if (!watched(pkg) || body == null) return false;
+        if (CODE_WORDS.matcher(body).find()) return false;
+        return AMOUNT.matcher(body).find() && MONEY_WORDS.matcher(body).find();
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
             if (!CaptureStore.enabled(this)) return;
             String pkg = sbn.getPackageName();
-            boolean money = MONEY_APPS.contains(pkg);
-            boolean sms = SMS_APPS.contains(pkg);
-            if (!money && !sms) return;
+            if (!watched(pkg)) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
             Bundle extras = n.extras;
@@ -79,8 +92,7 @@ public class CaptureListenerService extends NotificationListenerService {
             if (text == null) return;
             String body = text.toString();
             // Never keep one-time codes, and only messages that mention an amount and a payment.
-            if (CODE_WORDS.matcher(body).find()) return;
-            if (!AMOUNT.matcher(body).find() || !MONEY_WORDS.matcher(body).find()) return;
+            if (!worthKeeping(pkg, body)) return;
 
             JSONObject item = new JSONObject();
             item.put("key", sbn.getKey());

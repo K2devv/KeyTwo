@@ -1,5 +1,6 @@
 import { Delete } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { haptic } from '../../lib/haptics'
 import { toCentavos } from '../../lib/money'

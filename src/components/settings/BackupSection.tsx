@@ -1,6 +1,7 @@
 import { formatDistanceToNow } from 'date-fns'
 import { Download, FileSpreadsheet, FolderSync, KeyRound, Lock, RefreshCw, Sparkles, Upload } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { celebrate } from '../../lib/celebrate'
 import { WrongPasswordError } from '../../lib/crypto'
@@ -35,6 +36,7 @@ export function BackupSection() {
   const jsonRef = useRef<HTMLInputElement>(null)
   const csvRef = useRef<HTMLInputElement>(null)
   const [csvFile, setCsvFile] = useState<{ name: string; text: string } | null>(null)
+  const [pdf, setPdf] = useState<{ name: string; data: ArrayBuffer; wrong: boolean; open: boolean } | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [passwordFor, setPasswordFor] = useState<'auto' | 'restore' | null>(null)
   const [pendingRestore, setPendingRestore] = useState<ParsedBackup | null>(null)
@@ -75,7 +77,36 @@ export function BackupSection() {
   const onCsv = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (file) setCsvFile({ name: file.name, text: await file.text() })
+    if (!file) return
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+      const data = await file.arrayBuffer()
+      setPdf({ name: file.name, data, wrong: false, open: false })
+      void readPdf({ name: file.name, data }, undefined)
+    } else setCsvFile({ name: file.name, text: await file.text() })
+  }
+
+  /** Reads a PDF statement into the CSV import preview, asking for its password when it has one. */
+  const readPdf = async (file: { name: string; data: ArrayBuffer }, password: string | undefined): Promise<boolean> => {
+    const { readPdfLines, parseStatementLines, statementToCSV, PdfPasswordError } = await import('../../lib/pdfStatement')
+    try {
+      // pdf.js takes over the buffer it reads, so it gets a copy (the password may be asked again).
+      const rows = parseStatementLines(await readPdfLines(file.data.slice(0), password))
+      setPdf(null)
+      if (!rows.length) {
+        toast('No transactions found in this PDF. If it is a scanned image, ask your bank for a CSV instead.', { tone: 'error' })
+        return true
+      }
+      setCsvFile({ name: file.name, text: statementToCSV(rows) })
+      return true
+    } catch (err) {
+      if (err instanceof PdfPasswordError) {
+        setPdf({ ...file, wrong: err.wrong, open: true })
+        return false
+      }
+      setPdf(null)
+      toast(err instanceof Error ? err.message : 'Can’t read this PDF.', { tone: 'error' })
+      return true
+    }
   }
 
   const demo = async () => {
@@ -197,15 +228,15 @@ export function BackupSection() {
             <FileSpreadsheet size={15} /> Export CSV
           </Button>
           <Button onClick={() => csvRef.current?.click()}>
-            <FileSpreadsheet size={15} /> Import CSV
+            <FileSpreadsheet size={15} /> Import CSV or PDF
           </Button>
           <Button onClick={demo}>
             <Sparkles size={15} className="text-accent" /> Load demo data
           </Button>
           <input ref={jsonRef} type="file" accept="application/json,.json" className="hidden" onChange={onJson} />
-          <input ref={csvRef} type="file" accept="text/csv,.csv" className="hidden" onChange={onCsv} />
+          <input ref={csvRef} type="file" accept="text/csv,.csv,application/pdf,.pdf" className="hidden" onChange={onCsv} />
         </div>
-        <p className="mt-3 text-xs text-dim">The backup (JSON) restores everything, receipt photos included. CSV is for spreadsheets and for bringing in statements from your bank or e-wallet.</p>
+        <p className="mt-3 text-xs text-dim">The backup (JSON) restores everything, receipt photos included. CSV is for spreadsheets. Import also reads bank and e-wallet statements, as CSV or PDF (GCash, Maya, BPI, BDO and others), on this device.</p>
       </div>
 
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
@@ -237,7 +268,55 @@ export function BackupSection() {
         canRemove={passwordFor === 'auto' && auto.encrypted}
       />
       <CsvImportDialog file={csvFile} onClose={() => setCsvFile(null)} />
+      <PdfPasswordDialog
+        pdf={pdf}
+        onClose={() => setPdf(null)}
+        onSubmit={(password) => (pdf ? readPdf(pdf, password) : Promise.resolve(true))}
+      />
     </div>
+  )
+}
+
+/** Asks for a statement PDF's password (GCash and many banks protect them, often with your birthday or account details). */
+function PdfPasswordDialog({ pdf, onClose, onSubmit }: { pdf: { name: string; wrong: boolean; open: boolean } | null; onClose: () => void; onSubmit: (password: string) => Promise<boolean> }) {
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const done = await onSubmit(password)
+    setBusy(false)
+    if (done) setPassword('')
+  }
+  return (
+    <Modal
+      open={!!pdf?.open}
+      onClose={onClose}
+      title="Statement password"
+      footer={
+        <>
+          <div className="flex-1" />
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" form="pdf-password" disabled={!password || busy}>
+            Open
+          </Button>
+        </>
+      }
+    >
+      <form id="pdf-password" onSubmit={submit} className="space-y-3 text-sm">
+        <p className="text-muted">
+          {pdf?.name} is password-protected. The password is usually in the email the statement came with. It's only used to open the file on this device.
+        </p>
+        <input type="password" className="field" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" aria-label="PDF password" data-autofocus />
+        {pdf?.wrong && (
+          <p role="alert" className="text-danger">
+            That password isn't right. Try again.
+          </p>
+        )}
+      </form>
+    </Modal>
   )
 }
 

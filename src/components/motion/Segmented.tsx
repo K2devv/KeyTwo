@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useId } from 'react'
 import { haptic } from '../../lib/haptics'
 import { SNAPPY } from '../../lib/motion'

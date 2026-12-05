@@ -30,7 +30,8 @@ import {
   Trash2,
   Wallet as WalletIcon,
 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTransitionNavigate } from '../components/ui/TLink'

@@ -17,16 +17,35 @@ public class KeyTwoWidget extends AppWidgetProvider {
 
     static final String PREFS = "keytwo-widget";
     static final String ACTION_ADD = "ph.keytwo.app.QUICK_ADD";
+    static final String EXTRA_PATH = "ph.keytwo.app.PATH";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) manager.updateAppWidget(id, views(context));
     }
 
+    /** Redraws every KeyTwo widget on the home screen with the latest figures. */
     static void refresh(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, KeyTwoWidget.class));
-        for (int id : ids) manager.updateAppWidget(id, views(context));
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoWidget.class))) manager.updateAppWidget(id, views(context));
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoBillWidget.class))) manager.updateAppWidget(id, KeyTwoBillWidget.views(context));
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoGoalWidget.class))) manager.updateAppWidget(id, KeyTwoGoalWidget.views(context));
+    }
+
+    /** Opens KeyTwo, on a given screen when path is set. */
+    static PendingIntent openApp(Context context, String path, int requestCode) {
+        Intent open = new Intent(context, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (path != null) open.putExtra(EXTRA_PATH, path);
+        return PendingIntent.getActivity(context, requestCode, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Opens KeyTwo's Add form. */
+    static PendingIntent quickAdd(Context context, int requestCode) {
+        Intent add = new Intent(context, MainActivity.class);
+        add.setAction(ACTION_ADD);
+        add.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(context, requestCode, add, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static RemoteViews views(Context context) {
@@ -36,15 +55,8 @@ public class KeyTwoWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.widget_amount, p.getString("amount", "Open KeyTwo"));
         v.setTextViewText(R.id.widget_detail, p.getString("detail", ""));
 
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        Intent open = new Intent(context, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1, open, flags));
-
-        Intent add = new Intent(context, MainActivity.class);
-        add.setAction(ACTION_ADD);
-        add.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        v.setOnClickPendingIntent(R.id.widget_add, PendingIntent.getActivity(context, 2, add, flags));
+        v.setOnClickPendingIntent(R.id.widget_root, openApp(context, null, 1));
+        v.setOnClickPendingIntent(R.id.widget_add, quickAdd(context, 2));
         return v;
     }
 }

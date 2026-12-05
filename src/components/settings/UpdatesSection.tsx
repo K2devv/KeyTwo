@@ -7,7 +7,7 @@ import { Button } from '../ui/Button'
 export function UpdatesSection() {
   const u = useUpdates()
   const busy = u.state === 'checking' || u.state === 'downloading'
-  const windowsInstall = isDesktopApp() && u.canInstall
+  const selfInstall = !!u.canInstall
 
   return (
     <div className="space-y-3 text-sm">
@@ -21,6 +21,7 @@ export function UpdatesSection() {
             {u.state === 'downloading' && `Downloading version ${u.version}… ${Math.round((u.progress ?? 0) * 100)}%`}
             {u.state === 'ready' && `Installing version ${u.version}. KeyTwo will restart.`}
             {u.state === 'error' && <span className="text-danger">{u.message}</span>}
+            {u.state === 'available' && u.message && <span className="mt-1 block text-ink">{u.message}</span>}
             {u.state === 'idle' && 'KeyTwo checks for new versions on its own.'}
           </span>
         </span>
@@ -37,9 +38,9 @@ export function UpdatesSection() {
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3">
           {u.notes && <p className="mb-2 line-clamp-6 whitespace-pre-line text-xs text-muted">{u.notes}</p>}
           <Button size="sm" variant="primary" onClick={() => void installUpdate()}>
-            <Download size={14} /> {windowsInstall ? 'Download and install' : 'Download the new version'}
+            <Download size={14} /> {selfInstall ? (isDesktopApp() ? 'Download and install' : 'Install the update') : 'Download the new version'}
           </Button>
-          {!isDesktopApp() && <p className="mt-2 text-xs text-muted">Open the downloaded KeyTwo.apk to update. Your data stays.</p>}
+          {!isDesktopApp() && !selfInstall && <p className="mt-2 text-xs text-muted">Open the downloaded KeyTwo.apk to update. Your data stays.</p>}
         </div>
       )}
       <a href={releasesPage()} target="_blank" rel="noreferrer" className="inline-block text-xs text-accent hover:underline">

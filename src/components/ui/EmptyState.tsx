@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import type { ReactNode } from 'react'
 import { KeyMascot } from './KeyMascot'
 import { GENTLE } from '../../lib/motion'

@@ -1,5 +1,6 @@
 import { Hash, LayoutGrid, Trash2, Wallet as WalletIcon, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { createPortal } from 'react-dom'
 import { useState, type ReactNode } from 'react'
 import { categoryNames } from '../../lib/categories'

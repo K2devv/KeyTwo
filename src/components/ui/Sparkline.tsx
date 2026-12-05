@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useId, useRef, useState } from 'react'
 import { fromISODate } from '../../lib/dates'
 import type { SeriesPoint } from '../../lib/derive'

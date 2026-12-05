@@ -1,6 +1,7 @@
 import { addDays, format, max as maxDate } from 'date-fns'
 import { AlertTriangle, CalendarCheck2, CircleCheck, TrendingDown } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, useReducedMotion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useId, useMemo, useRef, useState } from 'react'
 import { fromISODate, toISODate } from '../../lib/dates'
 import { cycleInfo } from '../../lib/derive'

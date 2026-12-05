@@ -217,6 +217,59 @@ export interface Wish {
   createdAt: string
 }
 
+/** An ipon challenge: 52 weeks, ₱50 coins, or a no-spend streak. */
+export interface Challenge {
+  id: string
+  kind: '52week' | 'coin' | 'nospend'
+  name: string
+  /** Day it starts, YYYY-MM-DD. */
+  start: string
+  /** 52-week: centavos added each week (week n saves n × step). Coin: the coin's value. */
+  step: number
+  /** 52-week: the weeks done (1–52). */
+  weeks: number[]
+  /** Coin: one date per coin dropped in. */
+  coins: string[]
+  /** Optional goal for the coin challenge, centavos. */
+  target?: number
+  /** Where the money goes (shown, not moved). */
+  walletId?: string
+  archived?: boolean
+  createdAt: string
+}
+
+/** Small-business listahan: a customer who buys on credit. */
+export interface Customer {
+  id: string
+  name: string
+  note?: string
+  /** Positive = bought on credit (utang), negative = paid (bayad). Centavos. */
+  entries: { id: string; date: string; amount: number; note?: string }[]
+  archived?: boolean
+  createdAt: string
+}
+
+/** Small-business mode: which wallets hold the business's money. */
+export interface BusinessSettings {
+  enabled: boolean
+  name?: string
+  /** Wallets used for the business (the store's cash box, its GCash). */
+  walletIds: string[]
+}
+
+/** OFW mode. */
+export interface OfwSettings {
+  enabled: boolean
+  /** Currency the salary is paid in, e.g. AED. */
+  currency: string
+  /** Monthly salary in that currency, in its minor units (fils, cents). */
+  salary?: number
+  /** Remittance channels to compare: their fee in the salary currency's minor units, and the rate they give (₱ per unit). */
+  channels: { id: string; name: string; fee: number; rate: number }[]
+  /** Expense categories that are the family's budget back home. */
+  familyCategories: string[]
+}
+
 export interface DebtPayment {
   id: string
   date: string
@@ -340,6 +393,10 @@ export interface Settings {
   netWorthGoal?: { target: number; by?: string }
   /** Shared budget with a partner or household: each person's entries are marked with their name. */
   household?: boolean
+  /** Language of the app on this device. */
+  language?: 'en' | 'fil'
+  business?: BusinessSettings
+  ofw?: OfwSettings
 }
 
 export interface TaxSettings {
@@ -365,6 +422,8 @@ export interface AppData {
   groups: SplitGroup[]
   paluwagans: Paluwagan[]
   wishes: Wish[]
+  challenges: Challenge[]
+  customers: Customer[]
   security: Security
 }
 
@@ -373,9 +432,10 @@ export interface BackupFile extends Omit<AppData, 'security'> {
   /**
    * 1 = wallets/transactions/settings only (v0.1); 3 = adds categories, budgets, goals, debts;
    * 4 = adds installments, favourites, rules, splits, tags, currencies and receipt photos;
-   * 5 = adds split groups, paluwagan, wishlist, sinking funds and tax settings.
+   * 5 = adds split groups, paluwagan, wishlist, sinking funds and tax settings;
+   * 6 = adds ipon challenges, the business listahan, and business and OFW settings.
    */
-  schemaVersion: 1 | 3 | 4 | 5
+  schemaVersion: 1 | 3 | 4 | 5 | 6
   exportedAt: string
   /** Receipt photos, base64, when the backup includes them. */
   receiptFiles?: ReceiptFile[]

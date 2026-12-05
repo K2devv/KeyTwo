@@ -1,5 +1,6 @@
 import { Camera, History, ImageOff, Plus, ScanText, Tag, Trash2, Users, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { compressImage, getReceipt, putReceipt } from '../../lib/files'
 import { formatMoney, formatPeso, fromCentavos, toCentavos } from '../../lib/money'

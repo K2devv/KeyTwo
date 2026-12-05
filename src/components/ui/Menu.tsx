@@ -1,5 +1,6 @@
 import { MoreHorizontal, type LucideIcon } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { DUR, SNAPPY } from '../../lib/motion'
 

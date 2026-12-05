@@ -1,5 +1,6 @@
 import { ArrowLeftRight, ArrowRight, ChevronLeft, ChevronRight, CirclePlus, ExternalLink, Wallet as WalletIcon } from 'lucide-react'
-import { animate, AnimatePresence, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react'
+import { animate, AnimatePresence, useMotionValue, useTransform, type PanInfo } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { TLink, useTransitionNavigate } from '../ui/TLink'
 import { useBalances, useWallets } from '../../store/hooks'

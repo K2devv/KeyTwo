@@ -50,6 +50,41 @@
                 android:resource="@xml/keytwo_widget_info" />
         </receiver>
 
+        <!-- More widgets: next bill, savings goal, and a 1x1 quick add -->
+        <receiver
+            android:name=".KeyTwoBillWidget"
+            android:exported="false"
+            android:label="KeyTwo: next bill">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keytwo_bill_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".KeyTwoGoalWidget"
+            android:exported="false"
+            android:label="KeyTwo: savings goal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keytwo_goal_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".KeyTwoQuickAddWidget"
+            android:exported="false"
+            android:label="KeyTwo: quick add">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keytwo_quickadd_widget_info" />
+        </receiver>
+
         <!-- Auto-capture: reads GCash, Maya and bank notifications (only when turned on in KeyTwo) -->
         <service
             android:name=".CaptureListenerService"
@@ -84,4 +119,16 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- In-app updates: hand a downloaded, checksum-verified KeyTwo.apk to Android's installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Voice entry: lets KeyTwo find the phone's speech recognizer (Android 11+ package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 </manifest>

@@ -7,6 +7,10 @@ export type TxPreset = Partial<Omit<Transaction, 'id'>>
 export interface FillInfo {
   found: string[]
   warning?: string
+  /** Where it came from, for the note ("the message" when not set). */
+  from?: string
+  /** Auto-capture: what was guessed, so fixes made in the form are remembered for next time. */
+  origin?: import('../lib/captureLearn').CaptureOrigin
 }
 
 interface UIState {

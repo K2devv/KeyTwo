@@ -1,5 +1,5 @@
 import { isDesktopApp, isNativeApp } from '../lib/native'
-import { Bell, Eye, Monitor, Moon, Palette, Smartphone, Sun, Trash2 } from 'lucide-react'
+import { Bell, Eye, Languages, Monitor, Moon, Palette, Smartphone, Sun, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
 import { ErrorLogSection } from '../components/settings/ErrorLogSection'
@@ -79,6 +79,18 @@ export function Settings() {
                 { value: 'system', label: 'System', icon: Monitor },
                 { value: 'light', label: 'Light', icon: Sun },
                 { value: 'dark', label: 'Dark', icon: Moon },
+              ]}
+            />
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <Label icon={<Languages size={18} />} title="Language" hint="Wika: Filipino covers the main screens; the rest stays in English." />
+            <Segmented<'en' | 'fil'>
+              label="Language"
+              value={settings.language ?? 'en'}
+              onChange={(language) => updateSettings({ language })}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'fil', label: 'Filipino' },
               ]}
             />
           </div>

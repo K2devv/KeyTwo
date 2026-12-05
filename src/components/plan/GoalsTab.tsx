@@ -1,6 +1,7 @@
 import { addYears, format } from 'date-fns'
 import { CalendarClock, Flag, Minus, Pencil, PiggyBank, Plus, RotateCcw, Target, Trash2, Trophy } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/celebrate'
 import { fromISODate, toISODate } from '../../lib/dates'

@@ -16,11 +16,11 @@ export type SyncData = Omit<BackupFile, 'app' | 'schemaVersion' | 'exportedAt' |
 
 type Keyed = { [k: string]: unknown }
 
-const COLLECTIONS = ['wallets', 'transactions', 'categories', 'budgets', 'goals', 'debts', 'installments', 'favorites', 'rules', 'groups', 'paluwagans', 'wishes'] as const
+const COLLECTIONS = ['wallets', 'transactions', 'categories', 'budgets', 'goals', 'debts', 'installments', 'favorites', 'rules', 'groups', 'paluwagans', 'wishes', 'challenges', 'customers'] as const
 type Collection = (typeof COLLECTIONS)[number]
 
 /** Settings that belong to one device and are never copied to the other. */
-export const DEVICE_SETTINGS: (keyof Settings)[] = ['theme', 'balanceHidden', 'notifications', 'autoBackup', 'lastBackupAt', 'onboarded', 'autoCapture', 'displayName']
+export const DEVICE_SETTINGS: (keyof Settings)[] = ['theme', 'balanceHidden', 'notifications', 'autoBackup', 'lastBackupAt', 'onboarded', 'autoCapture', 'displayName', 'language']
 
 function keyOf(collection: Collection, item: Keyed): string {
   if (collection === 'categories') return `${String(item.type)}:${String(item.name)}`

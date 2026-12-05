@@ -13,7 +13,8 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState, type ReactNode } from 'react'
 import { TLink } from '../components/ui/TLink'
 import { CashflowTrend } from '../components/charts/CashflowTrend'

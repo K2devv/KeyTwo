@@ -2,6 +2,35 @@ import { lazy, type ComponentType } from 'react'
 
 type Page = ComponentType<object>
 
+const RELOADED = 'keytwo-chunk-reload'
+
+/**
+ * Loads a code chunk, trying again when the network blips (a phone switching from Wi-Fi to data, a
+ * flaky connection). If it still can't be fetched, the page reloads once to pick up a fresh copy
+ * (also the fix after a new version was deployed and old chunk names are gone). A second failure
+ * shows the error screen as before.
+ */
+export async function loadChunk<M>(load: () => Promise<M>, reload = true, tries = 3): Promise<M> {
+  for (let i = 1; ; i++) {
+    try {
+      const m = await load()
+      sessionStorage.removeItem(RELOADED)
+      return m
+    } catch (err) {
+      if (i < tries) {
+        await new Promise((r) => setTimeout(r, 400 * i))
+        continue
+      }
+      if (reload && typeof window !== 'undefined' && !sessionStorage.getItem(RELOADED) && navigator.onLine !== false) {
+        sessionStorage.setItem(RELOADED, '1')
+        window.location.reload()
+        await new Promise(() => undefined)
+      }
+      throw err
+    }
+  }
+}
+
 /**
  * React.lazy that can be preloaded. Once its chunk is fetched, the factory hands React a thenable
  * that resolves *synchronously*, so the first render doesn't suspend for a tick. That keeps view
@@ -9,14 +38,16 @@ type Page = ComponentType<object>
  */
 function lazyPage<M>(load: () => Promise<M>, pick: (m: M) => Page) {
   let mod: M | undefined
-  const preload = () => load().then((m) => (mod = m))
+  // Prefetching in the background never reloads the page; only a screen that's being shown does.
+  const fetchMod = (reload: boolean) => loadChunk(load, reload).then((m) => (mod = m))
+  const preload = () => fetchMod(false)
   const Component = lazy(() => {
     if (mod) {
       const ready = { default: pick(mod) }
       // oxlint-disable-next-line unicorn/no-thenable -- a deliberately synchronous thenable (see above)
       return { then: (resolve: (v: typeof ready) => void) => resolve(ready) } as unknown as Promise<typeof ready>
     }
-    return preload().then((m) => ({ default: pick(m) }))
+    return fetchMod(true).then((m) => ({ default: pick(m) }))
   })
   return Object.assign(Component, { preload })
 }

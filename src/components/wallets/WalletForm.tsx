@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { sparkle } from '../../lib/celebrate'

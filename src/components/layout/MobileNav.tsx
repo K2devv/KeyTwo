@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Home, Plus, Target, Wallet, type LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { TNavLink } from '../ui/TLink'
 import { useUI } from '../../store/useUI'
 import { SNAPPY } from '../../lib/motion'

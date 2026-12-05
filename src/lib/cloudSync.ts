@@ -2,10 +2,12 @@ import { create as createStore } from 'zustand'
 import { deviceId } from '../store/autoBackup'
 import { useStore } from '../store/useStore'
 import { fromBase64, toBase64 } from './crypto'
-import { kvDelete, kvGet, kvSet } from './files'
+import { filesSupported, getReceipt, kvDelete, kvGet, kvSet, receiptsForBackup, restoreReceipts } from './files'
 import { applyMerged, currentPayload } from './lanSync'
 import { isDesktopApp, isNativeApp } from './native'
 import { mergeData, type SyncData } from './syncMerge'
+import type { ReceiptFile } from '../types'
+import { pickReceipts, receiptOrder } from './receiptPick'
 
 /**
  * Cloud-folder sync: devices that aren't on the same Wi-Fi (your phone and your partner's, or the
@@ -14,7 +16,8 @@ import { mergeData, type SyncData } from './syncMerge'
  * The file holds the shared data encrypted with AES-GCM using a sync key that only your devices have
  * (made on the first device, copied to the others as a code or QR). The cloud service only ever stores
  * unreadable bytes. Each sync reads the file, merges it with this device's data (three-way, like Wi-Fi
- * sync, see syncMerge), keeps the result and writes it back. Receipt photos stay out of the file.
+ * sync, see syncMerge), keeps the result and writes it back. Receipt photos ride along in the same
+ * encrypted file, newest first, up to RECEIPT_CAP; older ones beyond that stay on the device that has them.
  *
  * Where the file lives: the desktop app reads and writes it in the folder that Google Drive for desktop
  * or OneDrive keeps in step; the Android app uses the system file picker (any storage app that offers
@@ -34,7 +37,10 @@ interface CloudFileData {
   updatedAt: string
   by: string
   data: SyncData
+  /** Receipt photos the data points to (newest first, capped). Missing in files from before 0.4. */
+  receipts?: ReceiptFile[]
 }
+
 
 interface Adapter {
   pick(create: boolean): Promise<string | null>
@@ -172,6 +178,24 @@ async function open(key: CryptoKey, text: string): Promise<CloudFileData> {
   return v
 }
 
+/* ---------------------------------------------------------------- receipt photos */
+
+/** Saves the file's photos this device is missing; returns the photos the file should carry next. */
+async function exchangeReceipts(result: SyncData, remote: ReceiptFile[] | undefined): Promise<ReceiptFile[]> {
+  if (!filesSupported()) return remote ?? []
+  const order = receiptOrder(result)
+  const wanted = new Set(order)
+  const fromFile = new Map((remote ?? []).filter((f) => wanted.has(f.id)).map((f) => [f.id, f]))
+  const missing: ReceiptFile[] = []
+  for (const f of fromFile.values()) if (!(await getReceipt(f.id).catch(() => null))) missing.push(f)
+  if (missing.length) await restoreReceipts(missing).catch(() => 0)
+  // Only photos the file doesn't have yet are read and encoded.
+  const local = await receiptsForBackup(order.filter((id) => !fromFile.has(id))).catch(() => [] as ReceiptFile[])
+  const all = new Map([...fromFile, ...local.map((f) => [f.id, f] as const)])
+  const keep = pickReceipts(order, new Map([...all].map(([id, f]) => [id, f.data.length])))
+  return keep.map((id) => all.get(id)!)
+}
+
 /* ---------------------------------------------------------------- state */
 
 export type CloudState = 'off' | 'idle' | 'syncing' | 'ok' | 'error'
@@ -229,8 +253,10 @@ export function syncCloud(quiet = false): Promise<CloudState> {
       const ours = currentPayload()
       if (remote) applyMerged(mergeData(base, ours, remote.data, 'theirs').data)
       const result = currentPayload()
-      if (!remote || JSON.stringify(remote.data) !== JSON.stringify(result)) {
-        await a.write(await seal(key, { app: 'keytwo-sync', v: 1, updatedAt: new Date().toISOString(), by: deviceName(), data: result }))
+      const receipts = await exchangeReceipts(result, remote?.receipts)
+      const sameReceipts = (remote?.receipts ?? []).map((f) => f.id).join() === receipts.map((f) => f.id).join()
+      if (!remote || !sameReceipts || JSON.stringify(remote.data) !== JSON.stringify(result)) {
+        await a.write(await seal(key, { app: 'keytwo-sync', v: 1, updatedAt: new Date().toISOString(), by: deviceName(), data: result, receipts }))
       }
       await kvSet(`${BASE}:${deviceId()}`, result)
       const now = new Date().toISOString()

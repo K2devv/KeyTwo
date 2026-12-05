@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { BellRing, Check, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { clearDrafts, removeDraft, useCaptureInbox, type Draft } from '../../lib/autoCapture'
 import { useUI } from '../../store/useUI'
 import { Button } from '../ui/Button'
@@ -13,7 +14,7 @@ export function CaptureInbox() {
   if (!drafts.length) return null
 
   const add = (d: Draft) => {
-    openTxForm(d.preset, { found: d.found, warning: d.warning })
+    openTxForm(d.preset, { found: d.found, warning: d.warning, from: `the ${d.source} notification`, origin: d.origin })
     removeDraft(d.id)
   }
 

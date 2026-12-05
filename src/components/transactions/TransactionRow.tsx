@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, format } from 'date-fns'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, ChevronRight, Copy, Paperclip, Pencil, Repeat, SkipForward, Split, Star, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState } from 'react'
 import { RECURRENCE_LABELS, todayISO } from '../../lib/dates'
 import { haptic } from '../../lib/haptics'

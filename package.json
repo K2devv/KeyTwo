@@ -1,7 +1,7 @@
 {
   "name": "keytwo",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "KeyTwo personal finance",
   "author": "KeyTwo",
@@ -13,6 +13,7 @@
     "test": "vitest run",
     "lint": "oxlint",
     "typecheck": "tsc -b",
+    "e2e": "vite build && playwright test",
     "check": "npm run lint && npm run typecheck && npm test",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
@@ -34,6 +35,7 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^1.70.0",
     "motion": "^14.11.1",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -43,6 +45,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

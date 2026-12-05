@@ -1,5 +1,6 @@
 import { Lightbulb, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState } from 'react'
 import { GENTLE } from '../../lib/motion'
 import { readPref, writePref } from '../../lib/prefs'

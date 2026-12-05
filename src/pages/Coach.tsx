@@ -1,5 +1,5 @@
 import { ArrowRight, ArrowUp, Bot, CircleCheck, CircleX, Cpu, Download, Info, Lightbulb, ShieldCheck, Sparkles, Square, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'

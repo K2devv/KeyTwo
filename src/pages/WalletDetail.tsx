@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format, isSameMonth } from 'date-fns'
 import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, CirclePlus, Inbox, Pencil, Scale } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { TLink } from '../components/ui/TLink'

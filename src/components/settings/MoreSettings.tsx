@@ -1,5 +1,6 @@
 import { CalendarPlus, Plus, Trash2, Wand2, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState, type FormEvent } from 'react'
 import { categoryNames } from '../../lib/categories'
 import { isForeign } from '../../lib/derive'

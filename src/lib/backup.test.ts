@@ -51,7 +51,7 @@ describe('validateBackup', () => {
       security: { pinHash: 'secret', salt: 'salt', autoLockMinutes: 5 },
     }
     const file = makeBackup(data)
-    expect(file.schemaVersion).toBe(5)
+    expect(file.schemaVersion).toBe(6)
     expect(JSON.stringify(file)).not.toContain('secret')
     const back = validateBackup(JSON.parse(JSON.stringify(file)))
     expect(back.goals).toEqual(data.goals)
@@ -83,6 +83,30 @@ describe('validateBackup', () => {
     expect(back.paluwagans).toEqual(paluwagans)
     expect(back.wishes).toEqual(wishes)
     expect(back.goals).toEqual(goals)
+  })
+
+  it('round-trips ipon challenges, the listahan and business and OFW settings', () => {
+    const challenges = [
+      { id: 'c1', kind: '52week' as const, name: '52-week ipon', start: '2026-01-05', step: 2000, weeks: [1, 2, 3], coins: [], createdAt: '2026-01-05' },
+      { id: 'c2', kind: 'coin' as const, name: '₱50 coins', start: '2026-01-01', step: 5000, weeks: [], coins: ['2026-01-02', '2026-01-02'], target: 1000000, createdAt: '2026-01-01' },
+    ]
+    const customers = [{ id: 'k', name: 'Aling Nena', entries: [{ id: 'e1', date: '2026-11-02', amount: 12500, note: 'Load' }, { id: 'e2', date: '2026-11-05', amount: -5000 }], createdAt: '2026-11-01' }]
+    const restored = validateBackup(base())
+    const walletId = restored.wallets[0].id
+    const settings = {
+      ...restored.settings,
+      business: { enabled: true, name: 'Tindahan', walletIds: [walletId, 'gone'] },
+      ofw: { enabled: true, currency: 'AED', salary: 450000, channels: [{ id: 'ch', name: 'Remitly', fee: 0, rate: 15.6 }], familyCategories: ['Groceries'] },
+    }
+    const file = makeBackup({ ...restored, settings, challenges, customers, security: { autoLockMinutes: 5 } })
+    const raw = JSON.parse(JSON.stringify(file))
+    raw.challenges.push({ id: 'bad', kind: 'lottery', name: 'x', start: '2026-01-01' })
+    raw.customers.push({ id: 'bad2', name: '' })
+    const back = validateBackup(raw)
+    expect(back.challenges).toEqual(challenges)
+    expect(back.customers).toEqual(customers)
+    expect(back.settings.business).toEqual({ enabled: true, name: 'Tindahan', walletIds: [walletId] })
+    expect(back.settings.ofw).toEqual(settings.ofw)
   })
 
   it('keeps the default categories for old backups', () => {

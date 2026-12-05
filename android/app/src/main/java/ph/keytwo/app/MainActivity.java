@@ -13,6 +13,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CloudFilePlugin.class);
         registerPlugin(AutoCapturePlugin.class);
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(SpeechPlugin.class);
+        registerPlugin(ShareOutPlugin.class);
+        registerPlugin(AppUpdatePlugin.class);
+        registerPlugin(BioKeyPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

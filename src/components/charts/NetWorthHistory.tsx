@@ -1,5 +1,6 @@
 import { Table2, TrendingDown, TrendingUp } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useId, useMemo, useState } from 'react'
 import { formatPeso, formatPesoCompact, formatSignedPeso, HIDDEN_PESO } from '../../lib/money'
 import { GENTLE, SNAPPY } from '../../lib/motion'

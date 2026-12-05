@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useConfirm } from '../../store/useConfirm'
 import { Button } from './Button'
 import { Modal } from './Modal'

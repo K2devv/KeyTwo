@@ -1,4 +1,5 @@
-import { motion, type Variants } from 'motion/react'
+import { type Variants } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState, type ReactNode } from 'react'
 import { isFirstVisit } from '../../lib/session'
 import { GENTLE } from '../../lib/motion'

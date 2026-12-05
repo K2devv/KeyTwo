@@ -1,6 +1,7 @@
 import { differenceInCalendarMonths, format, startOfMonth, subMonths } from 'date-fns'
 import { CalendarClock, CheckSquare, Inbox, Plus, Search, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/layout/PageHeader'

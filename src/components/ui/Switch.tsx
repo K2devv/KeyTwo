@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { haptic } from '../../lib/haptics'
 import { SNAPPY } from '../../lib/motion'
 

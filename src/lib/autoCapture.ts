@@ -3,6 +3,7 @@ import { useStore } from '../store/useStore'
 import type { TxPreset } from '../store/useUI'
 import { isNativeApp } from './native'
 import { parseBankMessage } from './parseMessage'
+import { applyLearned, readBook, type CaptureOrigin } from './captureLearn'
 
 /**
  * Android auto-capture: GCash, Maya and bank notifications (and bank texts) are read by the app's
@@ -35,6 +36,8 @@ export interface Draft {
   preset: TxPreset
   found: string[]
   warning?: string
+  /** What the parser guessed before learned fixes, so the Add form can learn from changes. */
+  origin?: CaptureOrigin
 }
 
 const INBOX = 'keytwo-capture-inbox'
@@ -120,8 +123,10 @@ export async function openCaptureSettings() {
 
 /** Turns captured notifications into drafts (skipping ones already in the inbox or already recorded). */
 export function toDrafts(items: Captured[], existing: Draft[]): Draft[] {
-  const { wallets, rules, transactions, settings } = useStore.getState()
+  const { wallets, rules, transactions, settings, categories } = useStore.getState()
   const seen = new Set(existing.map((d) => d.text))
+  const book = readBook()
+  const known = { walletIds: new Set(wallets.filter((w) => !w.archived).map((w) => w.id)), categories: new Set(categories.map((c) => c.name)) }
   const out: Draft[] = []
   for (const it of items) {
     const text = [it.title, it.text].filter(Boolean).join('\n').trim()
@@ -129,7 +134,20 @@ export function toDrafts(items: Captured[], existing: Draft[]): Draft[] {
     seen.add(text)
     const parsed = parseBankMessage(text, { wallets, rules, transactions, rates: settings.rates, today: new Date(it.at || Date.now()) })
     if (!parsed?.preset.amount) continue
-    out.push({ id: `${it.key}:${it.at}`, at: new Date(it.at || Date.now()).toISOString(), source: appName(it.app), text, preset: parsed.preset, found: parsed.found, warning: parsed.warning })
+    const source = appName(it.app)
+    // Fixes you made to earlier captures from the same app and payee.
+    const learned = applyLearned(book, source, parsed.preset, known)
+    const found = learned.changed.length ? [...new Set([...parsed.found, ...learned.changed])] : parsed.found
+    out.push({
+      id: `${it.key}:${it.at}`,
+      at: new Date(it.at || Date.now()).toISOString(),
+      source,
+      text,
+      preset: learned.preset,
+      found,
+      warning: parsed.warning,
+      origin: { source, preset: parsed.preset },
+    })
   }
   return out
 }

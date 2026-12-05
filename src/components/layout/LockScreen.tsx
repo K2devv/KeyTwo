@@ -1,8 +1,10 @@
 import { Delete, Fingerprint, Lock } from 'lucide-react'
-import { motion, useAnimationControls } from 'motion/react'
+import { useAnimationControls } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useCallback, useEffect, useState } from 'react'
 import { haptic } from '../../lib/haptics'
 import { checkPin, verifyBiometric } from '../../lib/lock'
+import { clearNativeBio, nativeBioStatus, unlockNativeBio } from '../../lib/bioKey'
 import { useLock } from '../../store/useLock'
 import { STORE_KEY, useStore } from '../../store/useStore'
 import { unlockVault, vaultLocked } from '../../store/vault'
@@ -18,6 +20,8 @@ export function LockScreen() {
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
+  // Android: fingerprint unlock through the Keystore works even when the data is encrypted.
+  const [nativeBio, setNativeBio] = useState(false)
   const shake = useAnimationControls()
 
   const tryPin = useCallback(
@@ -47,15 +51,39 @@ export function LockScreen() {
     setPin(pin + k)
   }
 
+  const nativeUnlock = useCallback(async () => {
+    const res = await unlockNativeBio()
+    if ('pin' in res) {
+      void tryPin(res.pin).then(() => {
+        // A PIN changed elsewhere (or restored from a backup) leaves an old one behind: forget it.
+        if (!useLock.getState().locked) return
+        void clearNativeBio()
+        setNativeBio(false)
+        setError('Fingerprint unlock is out of date. Enter your PIN, then turn it on again in Settings.')
+      })
+      return
+    }
+    if (res.error === 'invalidated') {
+      setNativeBio(false)
+      setError('A fingerprint was added to this phone. Enter your PIN, then turn fingerprint unlock on again.')
+    } else if (res.error === 'failed' && res.message) setError(res.message)
+  }, [tryPin])
+
   const bio = useCallback(async () => {
-    // Biometrics can't produce the encryption key, so encrypted data always needs the PIN after a restart.
+    if (nativeBio) return nativeUnlock()
+    // Browser biometrics can't produce the encryption key, so encrypted data needs the PIN after a restart.
     if (!security.credentialId || vaultLocked()) return
     if (await verifyBiometric(security.credentialId)) unlock()
-  }, [security.credentialId, unlock])
+  }, [nativeBio, nativeUnlock, security.credentialId, unlock])
 
   // Offer biometrics right away when set up.
   useEffect(() => {
-    if (security.credentialId && !vaultLocked()) void bio()
+    void nativeBioStatus().then(({ available, enrolled }) => {
+      if (available && enrolled) {
+        setNativeBio(true)
+        void nativeUnlock()
+      } else if (security.credentialId && security.credentialId !== 'android-keystore' && !vaultLocked()) void bio()
+    })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Physical keyboard support.
@@ -91,7 +119,7 @@ export function LockScreen() {
       <div className="grid w-full max-w-[18rem] grid-cols-3 gap-3">
         {KEYS.map((k, i) =>
           k === '' ? (
-            security.credentialId ? (
+            nativeBio || (security.credentialId && security.credentialId !== 'android-keystore' && !vaultLocked()) ? (
               <button key={i} type="button" onClick={bio} aria-label="Unlock with fingerprint or face" className="grid h-14 place-items-center rounded-2xl text-accent hover:bg-card-2">
                 <Fingerprint size={24} />
               </button>

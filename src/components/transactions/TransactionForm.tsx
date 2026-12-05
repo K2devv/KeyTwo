@@ -1,5 +1,6 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, Globe, Hash, Split, Star, Trash2, TriangleAlert, Users } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Camera, ClipboardPaste, Mic, Globe, Hash, Split, Star, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { categoryNames, TRANSFER_CATEGORY } from '../../lib/categories'
 import { sparkle } from '../../lib/celebrate'
@@ -11,6 +12,7 @@ import { guessCategory, knownTags, payeeHistory, suggestPayees, type PayeeSugges
 import { useWallets } from '../../store/hooks'
 import { useStore } from '../../store/useStore'
 import { toast } from '../../store/useToast'
+import { learnFromCapture } from '../../lib/captureLearn'
 import { useUI, type FillInfo } from '../../store/useUI'
 import type { Recurrence, Transaction, TxType } from '../../types'
 import { AmountPad } from '../ui/AmountPad'
@@ -263,6 +265,36 @@ export function TransactionForm() {
     setPasteOpen(true)
   }
 
+  const [canVoice, setCanVoice] = useState(false)
+  const [listening, setListening] = useState(false)
+  useEffect(() => {
+    let live = true
+    void import('../../lib/voice').then((m) => m.voiceSupported()).then((ok) => live && setCanVoice(ok))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  /** Voice entry: "Gastos 150 sa jeep", "sahod 25,000 sa BPI". */
+  const speak = async () => {
+    setListening(true)
+    setError('')
+    try {
+      const { listen, parseSpoken } = await import('../../lib/voice')
+      const heard = await listen()
+      const parsed = parseSpoken(heard, { wallets: allWallets, rules, transactions })
+      if (parsed) {
+        applyParsed(parsed)
+        setFillInfo({ found: parsed.found, from: `what you said: “${heard}”` })
+      }
+      else setError(`Heard “${heard}”, but no amount. Try “Gastos 150 sa jeep”.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Voice entry stopped.')
+    } finally {
+      setListening(false)
+    }
+  }
+
   const fillFromText = () => {
     const parsed = parse(pasteText)
     if (parsed) applyParsed(parsed)
@@ -349,6 +381,8 @@ export function TransactionForm() {
         budgetNudge(category, Math.max(0, pesoValue - (existing.type === 'expense' && existing.category === category && !existing.planned ? existing.amount : 0)), date)
     } else {
       addTransaction(data)
+      // A captured payment you corrected: the next one from the same app and payee comes in fixed.
+      if (fillInfo?.origin) learnFromCapture(fillInfo.origin, data)
       if (type === 'expense' && !planned && !splits) budgetNudge(category, pesoValue, date)
       const what = type === 'transfer' ? 'Transfer' : type === 'income' ? 'Income' : 'Expense'
       const shown = formatMoney(amountCents, src?.currency)
@@ -436,17 +470,32 @@ export function TransactionForm() {
           {!existing && (
             <div>
               {!pasteOpen && (
-                <button
-                  type="button"
-                  onClick={pasteFromClipboard}
-                  className="flex w-full items-center gap-2.5 rounded-xl border border-dashed border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-accent/50 hover:bg-card-2/60"
-                >
-                  <ClipboardPaste size={16} className="shrink-0 text-accent" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">Paste a bank or e-wallet text</span>
-                    <span className="block text-xs text-muted">GCash, Maya, BDO, BPI… KeyTwo fills in the rest. It never leaves this device.</span>
-                  </span>
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={pasteFromClipboard}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 py-2.5 text-left text-sm transition-colors hover:border-accent/50 hover:bg-card-2/60"
+                  >
+                    <ClipboardPaste size={16} className="shrink-0 text-accent" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">Paste a bank or e-wallet text</span>
+                      <span className="block text-xs text-muted">GCash, Maya, BDO, BPI… KeyTwo fills in the rest. It never leaves this device.</span>
+                    </span>
+                  </button>
+                  {canVoice && (
+                    <button
+                      type="button"
+                      onClick={speak}
+                      disabled={listening}
+                      aria-label="Say it, for example “Gastos 150 sa jeep”"
+                      title="Say it: “Gastos 150 sa jeep”"
+                      className={`flex w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed px-2 text-xs transition-colors hover:border-accent/50 hover:bg-card-2/60 ${listening ? 'border-accent bg-accent/10 text-accent' : 'border-line'}`}
+                    >
+                      <Mic size={18} className={`text-accent ${listening ? 'animate-pulse' : ''}`} />
+                      <span className="font-medium">{listening ? 'Listening' : 'Say it'}</span>
+                    </button>
+                  )}
+                </div>
               )}
               <AnimatePresence initial={false}>
                 {pasteOpen && (
@@ -481,7 +530,7 @@ export function TransactionForm() {
                     </p>
                   )}
                   <p className="rounded-xl bg-accent/10 px-3 py-2 text-xs text-muted">
-                    Filled in {listFound(fillInfo.found)} from the message. Check them before adding.
+                    Filled in {listFound(fillInfo.found)} from {fillInfo.from ?? 'the message'}. Check them before adding.
                   </p>
                 </div>
               )}

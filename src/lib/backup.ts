@@ -10,6 +10,10 @@ import type {
   Installment,
   LoanTerms,
   Paluwagan,
+  Challenge,
+  Customer,
+  BusinessSettings,
+  OfwSettings,
   Settings,
   SplitGroup,
   TaxSettings,
@@ -22,7 +26,7 @@ import { defaultCategories, withUsedCategories } from './categories'
 import { isISODate, RECURRENCES } from './dates'
 import { THEME_KEYS } from './themes'
 
-export const BACKUP_SCHEMA = 5
+export const BACKUP_SCHEMA = 6
 const KINDS = ['cash', 'bank', 'debit', 'ewallet', 'credit', 'investment', 'asset']
 const TYPES = ['income', 'expense', 'transfer']
 
@@ -61,7 +65,7 @@ export function validateBackup(input: unknown): Restorable {
   if (!isObj(input) || input.app !== 'keytwo') fail('This file is not a KeyTwo backup.')
   const d = input as Record<string, unknown>
   const version = d.schemaVersion ?? 1
-  if (version !== 1 && version !== 3 && version !== 4 && version !== BACKUP_SCHEMA) {
+  if (version !== 1 && version !== 3 && version !== 4 && version !== 5 && version !== BACKUP_SCHEMA) {
     fail(
       typeof version === 'number' && version > BACKUP_SCHEMA
         ? 'This backup was made by a newer version of KeyTwo. Update the app, then try again.'
@@ -330,6 +334,9 @@ export function validateBackup(input: unknown): Restorable {
         ? { target: s.netWorthGoal.target, by: isISODate(s.netWorthGoal.by) ? s.netWorthGoal.by : undefined }
         : undefined,
     household: s.household === true || undefined,
+    // The language is chosen per device; a restore keeps the default.
+    business: businessSettings(s.business, walletIds),
+    ofw: ofwSettings(s.ofw),
   }
 
   return {
@@ -346,6 +353,8 @@ export function validateBackup(input: unknown): Restorable {
     groups: arr(d.groups).flatMap(splitGroup),
     paluwagans: arr(d.paluwagans).flatMap(paluwagan),
     wishes: arr(d.wishes).flatMap(wish),
+    challenges: arr(d.challenges).flatMap(challenge),
+    customers: arr(d.customers).flatMap(customer),
   }
 }
 
@@ -425,6 +434,71 @@ function wish(raw: unknown): Wish[] {
       createdAt: created(raw.createdAt),
     },
   ]
+}
+
+const isInteger = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
+
+function challenge(raw: unknown): Challenge[] {
+  if (!isObj(raw) || !str(raw.id) || !name24(raw.name) || !isISODate(raw.start)) return []
+  const kind = raw.kind === 'coin' || raw.kind === 'nospend' ? raw.kind : raw.kind === '52week' ? '52week' : null
+  if (!kind) return []
+  return [
+    {
+      id: raw.id as string,
+      kind,
+      name: name24(raw.name)!,
+      start: raw.start,
+      step: isPosInt(raw.step) ? raw.step : 0,
+      weeks: [...new Set(arr(raw.weeks).filter((n): n is number => isInteger(n) && n >= 1 && n <= 52))].sort((a, b) => a - b),
+      coins: arr(raw.coins).filter((d): d is string => isISODate(d)).slice(0, 5000),
+      target: isPosInt(raw.target) ? raw.target : undefined,
+      walletId: str(raw.walletId) ? (raw.walletId as string) : undefined,
+      archived: raw.archived === true || undefined,
+      createdAt: created(raw.createdAt),
+    },
+  ]
+}
+
+function customer(raw: unknown): Customer[] {
+  if (!isObj(raw) || !str(raw.id) || !name24(raw.name)) return []
+  return [
+    {
+      id: raw.id as string,
+      name: name24(raw.name)!,
+      note: typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim().slice(0, 200) : undefined,
+      entries: arr(raw.entries).flatMap((e) =>
+        isObj(e) && str(e.id) && isISODate(e.date) && isInteger(e.amount) && e.amount !== 0 && Math.abs(e.amount) <= 1e13
+          ? [{ id: e.id as string, date: e.date, amount: e.amount, note: typeof e.note === 'string' && e.note.trim() ? e.note.trim().slice(0, 80) : undefined }]
+          : [],
+      ),
+      archived: raw.archived === true || undefined,
+      createdAt: created(raw.createdAt),
+    },
+  ]
+}
+
+function businessSettings(raw: unknown, walletIds: Set<string>): BusinessSettings | undefined {
+  if (!isObj(raw)) return undefined
+  return {
+    enabled: raw.enabled === true,
+    name: name24(raw.name),
+    walletIds: arr(raw.walletIds).filter((id): id is string => typeof id === 'string' && walletIds.has(id)),
+  }
+}
+
+function ofwSettings(raw: unknown): OfwSettings | undefined {
+  if (!isObj(raw) || typeof raw.currency !== 'string' || !/^[A-Z]{3}$/.test(raw.currency)) return undefined
+  return {
+    enabled: raw.enabled === true,
+    currency: raw.currency,
+    salary: isPosInt(raw.salary) ? raw.salary : undefined,
+    channels: arr(raw.channels).flatMap((c) =>
+      isObj(c) && str(c.id) && name24(c.name) && isInteger(c.fee) && c.fee >= 0 && typeof c.rate === 'number' && c.rate > 0 && Number.isFinite(c.rate)
+        ? [{ id: c.id as string, name: name24(c.name)!, fee: c.fee, rate: c.rate }]
+        : [],
+    ),
+    familyCategories: arr(raw.familyCategories).filter((c): c is string => typeof c === 'string'),
+  }
 }
 
 function loanTerms(raw: unknown): LoanTerms | undefined {

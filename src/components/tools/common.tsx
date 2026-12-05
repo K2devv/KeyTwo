@@ -46,3 +46,13 @@ export function Stat({ label, children, tone }: { label: string; children: React
 }
 
 export const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%`
+
+/** A progress bar that stays green as it fills (unlike Meter, which warns near the limit). */
+export function Progress({ value, label }: { value: number; label: string }) {
+  const v = Math.max(0, Math.min(1, value))
+  return (
+    <div role="progressbar" aria-label={label} aria-valuenow={Math.round(v * 100)} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-card-2">
+      <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${v * 100}%` }} />
+    </div>
+  )
+}

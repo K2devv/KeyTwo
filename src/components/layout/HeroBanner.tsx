@@ -1,6 +1,7 @@
 import { format, getDayOfYear } from 'date-fns'
 import { Plus, Settings } from 'lucide-react'
-import { motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
+import * as motion from 'motion/react-m'
 import type { PointerEvent, ReactNode } from 'react'
 import { GENTLE } from '../../lib/motion'
 import { useStore } from '../../store/useStore'

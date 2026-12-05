@@ -1,4 +1,5 @@
-import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
+import { useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, type PointerEvent, type ReactNode } from 'react'
 
 interface TiltProps {

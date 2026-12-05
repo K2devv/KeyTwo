@@ -1,5 +1,5 @@
 import { Sparkles } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState, type FormEvent } from 'react'
 import { LogoMark } from '../components/layout/Logo'
 import { AmountInput } from '../components/ui/AmountInput'

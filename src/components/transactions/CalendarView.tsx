@@ -1,6 +1,7 @@
 import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from 'date-fns'
 import { ChevronLeft, ChevronRight, Repeat } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState } from 'react'
 import { RECURRENCE_LABELS, toISODate, todayISO } from '../../lib/dates'
 import { countsAsCashflow } from '../../lib/derive'

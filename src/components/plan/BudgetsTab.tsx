@@ -1,6 +1,7 @@
 import { addDays, format, subMonths } from 'date-fns'
 import { Gauge, Plus, Repeat2, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { categoryColor, categoryNames } from '../../lib/categories'
 import { fromISODate } from '../../lib/dates'

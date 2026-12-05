@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react'
-import { animate, motion, useMotionValue, useTransform } from 'motion/react'
+import { animate, useMotionValue, useTransform } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { haptic } from '../../lib/haptics'
 import { forgetVisit } from '../../lib/session'

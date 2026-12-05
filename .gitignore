@@ -11,3 +11,7 @@ release
 # Android release signing key (kept out of git; a copy lives in GitHub secrets)
 signing/*
 !signing/README.md
+
+# Playwright
+test-results/
+playwright-report/

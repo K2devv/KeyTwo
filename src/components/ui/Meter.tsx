@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState } from 'react'
 import { isFirstVisit } from '../../lib/session'
 import { GENTLE } from '../../lib/motion'

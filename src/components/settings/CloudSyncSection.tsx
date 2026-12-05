@@ -44,7 +44,7 @@ export function CloudSyncSection() {
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-medium">Sync anywhere through your cloud folder</p>
           <p className="mt-0.5 text-xs text-muted">
-            For devices that aren't on the same Wi-Fi, and for sharing a budget with a partner. KeyTwo keeps one encrypted file in your Google Drive, OneDrive or Dropbox; only devices with your sync code can read it. Receipt photos aren't included.
+            For devices that aren't on the same Wi-Fi, and for sharing a budget with a partner. KeyTwo keeps one encrypted file in your Google Drive, OneDrive or Dropbox; only devices with your sync code can read it. Receipt photos go along too (the newest, up to about 7 MB).
           </p>
         </div>
       </div>

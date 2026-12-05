@@ -100,7 +100,7 @@ const sameJSON = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 /** This device's data (plain values only: the store also holds its action functions). */
 export function currentPayload(): SyncData {
   const s = useStore.getState()
-  return { wallets: s.wallets, transactions: s.transactions, settings: s.settings, categories: s.categories, budgets: s.budgets, goals: s.goals, debts: s.debts, installments: s.installments, favorites: s.favorites, rules: s.rules, groups: s.groups, paluwagans: s.paluwagans, wishes: s.wishes }
+  return { wallets: s.wallets, transactions: s.transactions, settings: s.settings, categories: s.categories, budgets: s.budgets, goals: s.goals, debts: s.debts, installments: s.installments, favorites: s.favorites, rules: s.rules, groups: s.groups, paluwagans: s.paluwagans, wishes: s.wishes, challenges: s.challenges, customers: s.customers }
 }
 
 /** Puts merged data into this device, keeping its own device-only settings. Skips it when nothing changed. */

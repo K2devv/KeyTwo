@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format } from 'date-fns'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useState } from 'react'
 import { fromISODate } from '../../lib/dates'
 import { isFirstVisit } from '../../lib/session'

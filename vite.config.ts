@@ -16,7 +16,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             // Libraries change far less often than app code: a separate chunk stays cached across releases.
-            { name: 'vendor', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|motion|motion-dom|motion-utils|framer-motion|zustand)[\\/]/ },
+            // (motion isn't here: its animation features load after the first screen, see App.tsx.)
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|zustand)[\\/]/ },
           ],
         },
       },

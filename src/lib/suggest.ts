@@ -96,9 +96,9 @@ export function matchRule(rules: CategoryRule[], text: string, type: CategoryTyp
 
 /** Well-known Philippine payees and the built-in category they usually belong to (whole-word match). */
 const KNOWN_PAYEES: [string, string][] = [
-  ['jollibee|mcdo|mcdonald|kfc|chowking|mang inasal|greenwich|shakeys|max.?s|starbucks|tim hortons|coffee bean|dunkin|krispy kreme|pizza hut|yellow cab|army navy|bonchon|potato corner|jco|tokyo tokyo|foodpanda|grabfood|cafe|restaurant|carinderia|turo.?turo|milk ?tea|samgyup', 'Food & Dining'],
-  ['puregold|sm (super|hyper)market|savemore|robinsons supermarket|landers|s&r|metro mart|walter ?mart|alfamart|7.?eleven|ministop|family ?mart|lawson|palengke|market|grocery|sari.?sari|uncle john', 'Groceries'],
-  ['grab|angkas|joyride|move ?it|jeep|tricycle|lrt|mrt|beep|autosweep|easytrip|petron|shell|caltex|seaoil|phoenix|cleanfuel|parking|toll|bus|p2p|taxi|lalamove|transportify', 'Transport'],
+  ['jollibee|mcdo|mcdonald|kfc|chowking|mang inasal|greenwich|shakeys|max.?s|starbucks|tim hortons|coffee bean|dunkin|krispy kreme|pizza hut|yellow cab|army navy|bonchon|potato corner|jco|tokyo tokyo|foodpanda|grabfood|cafe|restaurant|carinderia|turo.?turo|milk ?tea|samgyup|kape|coffee|ulam|kain|pagkain|lunch|dinner|breakfast|merienda|meryenda|almusal|tanghalian|hapunan|snacks?|pandesal|tinapay', 'Food & Dining'],
+  ['puregold|sm (super|hyper)market|savemore|robinsons supermarket|landers|s&r|metro mart|walter ?mart|alfamart|7.?eleven|ministop|family ?mart|lawson|palengke|market|grocery|sari.?sari|uncle john|bigas|gulay|isda|karne|groceries', 'Groceries'],
+  ['grab|angkas|joyride|move ?it|jeep|jeepney|tricycle|trike|pamasahe|fare|gas|gasolina|lrt|mrt|beep|autosweep|easytrip|petron|shell|caltex|seaoil|phoenix|cleanfuel|parking|toll|bus|p2p|taxi|lalamove|transportify', 'Transport'],
   ['meralco|maynilad|manila water|pldt|globe|smart|converge|sky ?cable|sky ?fiber|dito|tnt|gomo|cignal|veco|davao light|primewater|load', 'Bills & Utilities'],
   ['rent|upa|landlord|condo dues|association dues|bedspace|dorm', 'Rent'],
   ['shopee|lazada|zalora|uniqlo|h&m|sm store|robinsons department|landmark|penshoppe|bench|national book ?store|ace hardware|wilcon|handyman|miniso|daiso|ikea|abenson|anson|power mac|beyond the box|datablitz', 'Shopping'],

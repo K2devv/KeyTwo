@@ -2,6 +2,7 @@ import { Fingerprint, KeyRound, Lock, ShieldCheck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { biometricsAvailable, checkPin, hashPin, PIN_PATTERN, randomSalt, registerBiometric } from '../../lib/lock'
 import { useLock } from '../../store/useLock'
+import { clearNativeBio, enrollNativeBio, NATIVE_BIO_ID, nativeBioStatus } from '../../lib/bioKey'
 import { persistedJSON, STORE_KEY, useStore } from '../../store/useStore'
 import { disableVault, enableVault, rekeyVault, vaultEnabled } from '../../store/vault'
 import { toast } from '../../store/useToast'
@@ -9,7 +10,7 @@ import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 import { Switch } from '../ui/Switch'
 
-type Mode = 'set' | 'change' | 'remove' | 'encrypt' | 'decrypt'
+type Mode = 'set' | 'change' | 'remove' | 'encrypt' | 'decrypt' | 'bio'
 
 /** App lock settings: PIN, fingerprint / face unlock, and when to lock again. */
 export function SecuritySection() {
@@ -17,20 +18,29 @@ export function SecuritySection() {
   const displayName = useStore((s) => s.settings.displayName)
   const [mode, setMode] = useState<Mode | null>(null)
   const [bioOK, setBioOK] = useState(false)
+  // Android: fingerprint unlock through the Keystore, which also works with encryption on.
+  const [nativeBio, setNativeBio] = useState(false)
   const enabled = !!security.pinHash
   const encrypted = enabled && vaultEnabled()
   const secure = typeof window !== 'undefined' && window.isSecureContext && !!crypto.subtle
 
   useEffect(() => {
-    void biometricsAvailable().then(setBioOK)
+    void nativeBioStatus().then(({ available }) => {
+      setNativeBio(available)
+      if (available) setBioOK(true)
+      else void biometricsAvailable().then(setBioOK)
+    })
   }, [])
 
   const toggleBio = async (on: boolean) => {
     if (!on) {
+      if (nativeBio) await clearNativeBio()
       useStore.getState().updateSecurity({ credentialId: undefined })
       toast('Fingerprint / face unlock turned off', { tone: 'info' })
       return
     }
+    // The phone keeps the PIN behind the fingerprint, so it needs the PIN once.
+    if (nativeBio) return setMode('bio')
     try {
       const id = await registerBiometric(displayName)
       useStore.getState().updateSecurity({ credentialId: id })
@@ -84,7 +94,7 @@ export function SecuritySection() {
             </span>
             <Switch checked={encrypted} onChange={(on) => setMode(on ? 'encrypt' : 'decrypt')} label="Encrypt my data with the PIN" />
           </div>
-          {bioOK && encrypted && <p className="text-xs text-muted">With encryption on, KeyTwo asks for the PIN after a restart; fingerprint or face unlock works after that.</p>}
+          {bioOK && encrypted && !nativeBio && <p className="text-xs text-muted">With encryption on, KeyTwo asks for the PIN after a restart; fingerprint or face unlock works after that.</p>}
           {bioOK && (
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-3">
@@ -148,6 +158,18 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
     setBusy(true)
     try {
       if (mode !== 'set' && !(await checkPin(current, security.salt, security.pinHash))) return setError('Your current PIN is not right.')
+      if (mode === 'bio') {
+        try {
+          await enrollNativeBio(current)
+          useStore.getState().updateSecurity({ credentialId: NATIVE_BIO_ID })
+          toast('Fingerprint / face unlock is on')
+          return onClose()
+        } catch (err) {
+          const message = (err as Error).message
+          if (message !== 'cancelled') setError(message || 'Couldn’t set up fingerprint unlock on this phone.')
+          return
+        }
+      }
       if (mode === 'encrypt') {
         await enableVault(current, security, STORE_KEY, persistedJSON())
         toast('Your data is now encrypted with your PIN')
@@ -161,6 +183,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
         }
       }
       if (mode === 'remove') {
+        await clearNativeBio()
         useStore.getState().updateSecurity({ pinHash: undefined, salt: undefined, credentialId: undefined })
         toast('App lock turned off', { tone: 'info' })
         return onClose()
@@ -170,6 +193,13 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
       const salt = randomSalt()
       useStore.getState().updateSecurity({ salt, pinHash: await hashPin(pin, salt) })
       if (vaultEnabled()) await rekeyVault(pin, useStore.getState().security, STORE_KEY, persistedJSON())
+      // The phone's fingerprint unlock kept the old PIN: set it up again with the new one.
+      if (useStore.getState().security.credentialId === NATIVE_BIO_ID) {
+        await clearNativeBio()
+        useStore.getState().updateSecurity({ credentialId: undefined })
+        toast('PIN changed. Turn fingerprint unlock on again to use the new PIN.')
+        return onClose()
+      }
       toast(mode === 'set' ? 'App lock is on' : 'PIN changed')
       onClose()
     } finally {
@@ -178,8 +208,8 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
   }
 
   const digits = (set: (v: string) => void) => (e: { target: { value: string } }) => set(e.target.value.replace(/\D/g, '').slice(0, 8))
-  const title = { set: 'Set a PIN', change: 'Change PIN', remove: 'Turn off app lock', encrypt: 'Encrypt my data', decrypt: 'Turn off encryption' }[mode ?? 'set']
-  const pinOnly = mode === 'remove' || mode === 'encrypt' || mode === 'decrypt'
+  const title = { set: 'Set a PIN', change: 'Change PIN', remove: 'Turn off app lock', encrypt: 'Encrypt my data', decrypt: 'Turn off encryption', bio: 'Fingerprint or face unlock' }[mode ?? 'set']
+  const pinOnly = mode === 'remove' || mode === 'encrypt' || mode === 'decrypt' || mode === 'bio'
 
   return (
     <Modal
@@ -194,7 +224,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
             Cancel
           </Button>
           <Button variant={mode === 'remove' ? 'dangerSolid' : 'primary'} type="submit" form="pin-form" disabled={busy}>
-            {mode === 'remove' || mode === 'decrypt' ? 'Turn off' : mode === 'encrypt' ? 'Encrypt' : 'Save'}
+            {mode === 'remove' || mode === 'decrypt' ? 'Turn off' : mode === 'encrypt' ? 'Encrypt' : mode === 'bio' ? 'Continue' : 'Save'}
           </Button>
         </>
       }
@@ -203,6 +233,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
         {mode !== 'set' && (
           <input className="field tabular" type="password" inputMode="numeric" autoComplete="current-password" placeholder="Current PIN" value={current} onChange={digits(setCurrent)} aria-label="Current PIN" data-autofocus />
         )}
+        {mode === 'bio' && <p className="text-xs text-muted">Enter your PIN once. The phone keeps it locked behind your fingerprint, so fingerprint unlock works even with encryption on.</p>}
         {mode === 'encrypt' && <p className="text-xs text-muted">Enter your PIN to make the encryption key. Export a backup first: if you ever forget the PIN, encrypted data can't be recovered.</p>}
         {!pinOnly && (
           <>

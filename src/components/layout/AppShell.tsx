@@ -1,5 +1,5 @@
 import { BarChart3, LayoutGrid, Settings, Sparkles, TrendingUp } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { Suspense, useLayoutEffect } from 'react'
 import { useLocation, useOutlet } from 'react-router-dom'
 import { isViewTransitioning } from '../../lib/viewTransition'

@@ -1,11 +1,17 @@
-import { ArrowLeft, CalendarCheck, CreditCard, Gift, HandCoins, Heart, Landmark, LineChart, Mail, PiggyBank, Repeat, Send, TrendingUp, Users, type LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import { ArrowLeft, BadgeCheck, Sparkles, CalendarCheck, Coins, Mountain, Plane, Store, CreditCard, Gift, HandCoins, Heart, Landmark, LineChart, Mail, PiggyBank, Repeat, Send, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import * as motion from 'motion/react-m'
 import type { ComponentType } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/layout/PageHeader'
 import { ToolPanel } from '../components/tools/common'
 import { CardsTool, DigestTool, InflationTool, NetWorthTool, RemittanceTool, TaxTool, useHouseholdSplit } from '../components/tools/InsightTools'
 import { PaluwaganTool } from '../components/tools/PaluwaganTool'
+import { BusinessTool } from '../components/tools/BusinessTool'
+import { GovTool } from '../components/tools/GovTool'
+import { IponTool } from '../components/tools/IponTool'
+import { OfwTool } from '../components/tools/OfwTool'
+import { PayoffTool } from '../components/tools/PayoffTool'
+import { WrappedTool } from '../components/tools/WrappedTool'
 import { PaydayTool } from '../components/tools/PaydayTool'
 import { SplitTool } from '../components/tools/SplitTool'
 import { SubscriptionsTool } from '../components/tools/SubscriptionsTool'
@@ -26,9 +32,12 @@ interface Tool {
 }
 
 export const TOOLS: Tool[] = [
+  { id: 'wrapped', title: 'KeyTwo Wrapped', blurb: 'Your year in money, ready to share', icon: Sparkles, component: WrappedTool },
   { id: 'payday', title: 'Payday routine', blurb: 'Bills, debts, funds and goals in one checklist', icon: CalendarCheck, component: PaydayTool },
   { id: 'digest', title: 'Weekly digest & alerts', blurb: 'Where your money went, and anything unusual', icon: Mail, component: DigestTool },
   { id: 'subscriptions', title: 'Subscriptions', blurb: 'Repeating charges and price increases', icon: Repeat, component: SubscriptionsTool },
+  { id: 'payoff', title: 'Debt payoff planner', blurb: 'Snowball or avalanche, and your debt-free date', icon: Mountain, component: PayoffTool },
+  { id: 'ipon', title: 'Ipon challenges', blurb: '52 weeks, ₱50 coins, no-spend streaks', icon: Coins, component: IponTool },
   { id: 'funds', title: 'Sinking funds', blurb: 'Envelopes for yearly costs', icon: PiggyBank, component: () => null, href: '/plan?tab=goals#funds' },
   { id: 'split', title: 'Barkada split', blurb: 'Group and trip costs, who owes whom', icon: Users, component: SplitTool },
   { id: 'paluwagan', title: 'Paluwagan', blurb: 'Rounds paid and when you get the pot', icon: HandCoins, component: PaluwaganTool },
@@ -37,7 +46,10 @@ export const TOOLS: Tool[] = [
   { id: 'networth', title: 'Net-worth goal', blurb: 'When you will reach your target', icon: LineChart, component: NetWorthTool },
   { id: 'remittance', title: 'Remittances', blurb: 'Padala sent and received by month', icon: Send, component: RemittanceTool },
   { id: 'inflation', title: 'Then vs now', blurb: 'What the same things cost a year ago', icon: TrendingUp, component: InflationTool },
+  { id: 'gov', title: 'SSS, PhilHealth, Pag-IBIG', blurb: 'Contributions, MP2 savings, salary loans', icon: BadgeCheck, component: GovTool },
   { id: 'tax', title: 'Freelancer tax', blurb: '8% option, deadlines, income by client', icon: Landmark, component: TaxTool },
+  { id: 'business', title: 'Small business', blurb: 'Listahan, sales vs personal, cash count', icon: Store, component: BusinessTool },
+  { id: 'ofw', title: 'OFW mode', blurb: 'Salary abroad, cheapest way to send, family budget', icon: Plane, component: OfwTool },
   { id: 'household', title: 'Shared budget', blurb: 'Budget with a partner on two phones', icon: Heart, component: HouseholdTool },
 ]
 

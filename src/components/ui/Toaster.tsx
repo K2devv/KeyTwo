@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
-import { AnimatePresence, motion, type PanInfo } from 'motion/react'
+import { AnimatePresence, type PanInfo } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { useToast, type Toast } from '../../store/useToast'
 import { DUR, SNAPPY } from '../../lib/motion'

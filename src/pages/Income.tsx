@@ -1,6 +1,6 @@
 import { addDays, format, isSameMonth, subMonths } from 'date-fns'
 import { CalendarClock, CalendarPlus, Coins, Plus, TrendingUp } from 'lucide-react'
-import { motion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState, type ReactNode } from 'react'
 import { CashflowTrend } from '../components/charts/CashflowTrend'
 import { PayPlanner } from '../components/income/PayPlanner'

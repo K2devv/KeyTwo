@@ -1,5 +1,6 @@
 import { LifeBuoy, Settings2 } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
+import * as motion from 'motion/react-m'
 import { useMemo, useState } from 'react'
 import { isSpendable } from '../../lib/derive'
 import { emergencyFund } from '../../lib/insights'

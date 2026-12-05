@@ -7,6 +7,9 @@ name: Release
 # plus a .sha256 file for each. The desktop app checks these releases for updates.
 #
 # Secrets: KEYTWO_KEYSTORE_BASE64, KEYTWO_KEYSTORE_PASSWORD, KEYTWO_KEY_ALIAS (see signing/README.md).
+# Optional desktop code signing, used only when set: WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD (Windows),
+# MAC_CSC_LINK + MAC_CSC_KEY_PASSWORD and APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID
+# (macOS signing and notarization). Without them the desktop apps are built unsigned, as before.
 # Optional: a repository variable RELEASE_REPO ("owner/repo") and secret RELEASES_TOKEN to publish
 # to another repository, e.g. a public one for downloads when this one is private.
 
@@ -49,7 +52,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Build the installer
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          # Code signing (signing/README.md → Desktop code signing). Empty secrets mean unsigned builds.
+          CSC_LINK: ${{ runner.os == 'Windows' && secrets.WIN_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          # Don't sign with whatever identity a runner happens to have when no certificate was given.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ (runner.os == 'macOS' && secrets.MAC_CSC_LINK) && 'true' || 'false' }}
+          # macOS notarization runs when these are set (electron-builder reads them).
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}

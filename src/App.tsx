@@ -1,27 +1,40 @@
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { useEffect } from 'react'
+import { AnimatePresence, LazyMotion, MotionConfig } from 'motion/react'
+import * as motion from 'motion/react-m'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
-import { pages, prefetchPages } from './lib/routes'
+import { loadChunk, pages, prefetchPages } from './lib/routes'
 import { useApplyTheme } from './lib/theme'
 import { LockScreen } from './components/layout/LockScreen'
-import { Onboarding } from './pages/Onboarding'
 import { useLock } from './store/useLock'
 import { useStore } from './store/useStore'
 import { DUR } from './lib/motion'
+import { setLanguage } from './lib/i18n'
 
 // Pages are code-split (see lib/routes); AppShell shows a skeleton while a chunk loads.
+// Only seen once, on the first start: kept out of the start-up bundle.
+const Onboarding = lazy(() => loadChunk(() => import('./pages/Onboarding')).then((m) => ({ default: m.Onboarding })))
+// The first screen starts loading straight away, alongside the app shell.
+if (useStore.getState().settings.onboarded) void pages.Home.preload()
+
+const loadMotionFeatures = () => import('./lib/motionFeatures').then((m) => m.default)
+
 const { Home, Wallets, WalletDetail, Transactions, Income, Plan, Reports, Coach, Tools, Settings } = pages
 
 export default function App() {
   const onboarded = useStore((s) => s.settings.onboarded)
   const locked = useLock((s) => s.locked)
+  const language = useStore((s) => s.settings.language)
   useApplyTheme()
+  useEffect(() => {
+    void setLanguage(language)
+  }, [language])
   useEffect(() => {
     if (onboarded) prefetchPages()
   }, [onboarded])
 
   return (
+    <LazyMotion features={loadMotionFeatures} strict>
     <MotionConfig reducedMotion="user">
       {locked && <LockScreen />}
       {/* While locked the app stays mounted (no lost form state) but can't be reached by keyboard or screen readers. */}
@@ -30,7 +43,9 @@ export default function App() {
         <AnimatePresence mode="wait">
           {!onboarded ? (
             <motion.div key="onboarding" exit={{ opacity: 0, scale: 0.97, filter: 'blur(6px)' }} transition={{ duration: DUR.ui }}>
-              <Onboarding />
+              <Suspense fallback={null}>
+                <Onboarding />
+              </Suspense>
             </motion.div>
           ) : (
             <motion.div key="app" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
@@ -56,5 +71,6 @@ export default function App() {
       </BrowserRouter>
       </div>
     </MotionConfig>
+    </LazyMotion>
   )
 }

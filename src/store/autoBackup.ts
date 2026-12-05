@@ -296,6 +296,8 @@ export function startAutoBackup(): () => void {
       s.groups !== prev.groups ||
       s.paluwagans !== prev.paluwagans ||
       s.wishes !== prev.wishes ||
+      s.challenges !== prev.challenges ||
+      s.customers !== prev.customers ||
       settingsChanged
     if (!dataChanged) return
     pending = true
