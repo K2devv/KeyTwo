@@ -35,7 +35,9 @@ jobs:
             target: --win
             files: |
               release/KeyTwo-Setup.exe
-          - os: macos-latest
+          # Intel Mac: GitHub's Apple-silicon Macs are often short, and a job that gets no machine
+          # is cancelled, which stops the whole release. It still builds both installers.
+          - os: macos-15-intel
             target: --mac --x64 --arm64
             files: |
               release/KeyTwo-*.dmg
