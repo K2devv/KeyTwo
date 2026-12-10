@@ -18,6 +18,7 @@ import { Modal } from '../ui/Modal'
 import { Money } from '../ui/Money'
 import { Segmented } from '../motion/Segmented'
 import { Switch } from '../ui/Switch'
+import { Envelopes } from './Envelopes'
 
 /** Average monthly spend in a category over the three full months before this one. */
 function threeMonthAverage(category: string): number {
@@ -60,6 +61,7 @@ export function BudgetsTab() {
 
   return (
     <div className="space-y-4">
+      <Envelopes />
       <section className="panel p-4 sm:p-5" aria-label="Budget summary">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

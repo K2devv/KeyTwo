@@ -12,7 +12,7 @@ export const useSaveStatus = create<SaveStatus>()(() => ({ failed: false, reason
 export function reportSaveFailure(err: unknown) {
   const name = err instanceof DOMException ? err.name : ''
   const full = name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED'
-  if (!useSaveStatus.getState().failed) console.error('KeyTwo could not save to localStorage', err)
+  if (!useSaveStatus.getState().failed) console.error('KeyTwo could not save its data on this device', err)
   useSaveStatus.setState({ failed: true, reason: full ? 'full' : 'blocked' })
 }
 

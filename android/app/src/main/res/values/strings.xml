@@ -7,5 +7,6 @@
     <string name="widget_description">What\'s left to spend until payday, and a quick Add button</string>
     <string name="widget_bill_description">Your next bill and when it\'s due</string>
     <string name="widget_goal_description">Progress on your savings goal</string>
+    <string name="widget_forecast_description">Your balance each day until payday, with the bills on the way</string>
     <string name="widget_quickadd_description">One tap to add a transaction</string>
 </resources>

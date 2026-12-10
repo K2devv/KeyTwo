@@ -10,7 +10,7 @@ interface LockState {
 
 const lockEnabled = () => !!useStore.getState().security.pinHash || vaultLocked()
 
-/** Ephemeral lock state. Starts locked whenever a PIN is set (the persisted store hydrates synchronously). */
+/** Ephemeral lock state. main.tsx calls lock() once the saved data has loaded, so it starts locked whenever a PIN is set. */
 export const useLock = create<LockState>()((set) => ({
   locked: lockEnabled(),
   lock: () => set({ locked: lockEnabled() }),

@@ -15,6 +15,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { Money } from '../ui/Money'
 import { Switch } from '../ui/Switch'
 import { Stat, ToolPanel } from './common'
+import { OweReminderButton } from '../share/OweReminder'
 
 /** Small-business mode: sales vs personal money, the customer listahan and the daily cash count. */
 export function BusinessTool() {
@@ -179,6 +180,7 @@ function CustomerRow({ c }: { c: Customer }) {
       </button>
       {open && (
         <div className="mt-3 space-y-3 rounded-xl bg-card-2/50 p-3">
+          {balance > 0 && <OweReminderButton info={{ person: c.name, amount: balance, what: c.note, since: oldest ?? undefined }} />}
           <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto_auto]">
             <AmountInput value={amount} onChange={setAmount} aria-label="Amount" />
             <input className="field" value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="What (optional)" aria-label="What" />

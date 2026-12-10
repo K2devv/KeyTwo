@@ -14,6 +14,7 @@ import { monthTotals } from '../lib/derive'
 import { formatPeso, formatPesoCompact, HIDDEN_PESO } from '../lib/money'
 import { categoryComparison, categoryTrend, netWorthHistory, spendingByTag, topPayees, yearCashflow, yearsWithData } from '../lib/reports'
 import { NetWorthHistory } from '../components/charts/NetWorthHistory'
+import { YearOutlook } from '../components/reports/YearOutlook'
 import { useBalances } from '../store/hooks'
 import { TLink } from '../components/ui/TLink'
 import { useStore } from '../store/useStore'
@@ -66,6 +67,7 @@ export function Reports() {
     <div className="space-y-4">
       <PageHeader title="Reports" />
       {worth.length > 0 && <NetWorthHistory data={worth} />}
+      <YearOutlook />
       <Segmented<View>
         role="tabs"
         label="Report period"

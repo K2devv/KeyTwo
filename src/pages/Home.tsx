@@ -34,6 +34,9 @@ import { WalletStack } from '../components/wallets/WalletStack'
 import { SubscriptionsPanel } from '../components/subscriptions/SubscriptionsPanel'
 import { ForecastPanel } from '../components/home/ForecastPanel'
 import { InsightsCard, QuickAdd } from '../components/home/HomeExtras'
+import { RecurringSuggestions } from '../components/home/RecurringSuggestions'
+import { MiniWrappedCard } from '../components/share/MiniWrappedCard'
+import { PaydayWalkthrough } from '../components/home/PaydayWalkthrough'
 import { EmergencyFundCard } from '../components/plan/EmergencyFund'
 import { InView } from '../components/motion/InView'
 import { budgetInfo, budgetStatus, cycleInfo, goalPlan, goalProgress, monthlyCashflow, monthTotals, netWorthSeries, nextPlanned } from '../lib/derive'
@@ -84,6 +87,7 @@ export function Home() {
       <HeroBanner />
       <CaptureInbox />
       <HomeReminders />
+      <PaydayWalkthrough />
       <QuickAdd />
 
       <Stagger className="grid grid-cols-2 gap-3 xl:grid-cols-[1.55fr_repeat(4,minmax(0,1fr))]">
@@ -177,6 +181,14 @@ export function Home() {
 
       <InView>
         <ForecastPanel />
+      </InView>
+
+      <InView>
+        <RecurringSuggestions />
+      </InView>
+
+      <InView>
+        <MiniWrappedCard home />
       </InView>
 
       <InView>

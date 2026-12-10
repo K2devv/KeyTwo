@@ -11,6 +11,14 @@ export interface ReceiptGuess {
   amount?: number
   payee?: string
   date?: string
+  /** Item lines above the total, when the receipt lists them. */
+  items?: ReceiptItem[]
+}
+
+export interface ReceiptItem {
+  name: string
+  /** Centavos, the line's total (quantity × price). */
+  amount: number
 }
 
 type Worker = Awaited<ReturnType<typeof import('tesseract.js').createWorker>>
@@ -56,6 +64,49 @@ const toCents = (s: string) => Math.round(Number(s.replace(/[,\s]/g, '')) * 100)
 function amountsIn(line: string): number[] {
   return [...line.matchAll(AMOUNT)].map((m) => toCents(m[1])).filter((n) => n > 0 && n < 100_000_000)
 }
+
+const QTY_ONLY = /^[\d\s.,x@×*pcskg]*$/i
+const ITEM_SKIP = /\b(qty|item\(?s\)?\s*purchased|items?\s*sold|discount|senior|pwd|less|points|reward|member|card\s*no|ref|approval|balance|tendered|cash|change|gcash|maya|visa|mastercard|debit|credit)\b/i
+
+/**
+ * Item lines between the store header and the total: "NAME ... 123.45", or a name line followed by a
+ * "2 x 45.00   90.00" line (as many supermarket receipts print them).
+ */
+export function receiptItems(lines: string[]): ReceiptItem[] {
+  let end = lines.length
+  for (let i = 0; i < lines.length; i++) {
+    if (TOTAL_LINE.test(lines[i]) || /\bsub\s*-?\s*total\b/i.test(lines[i])) {
+      end = i
+      break
+    }
+  }
+  const items: ReceiptItem[] = []
+  let pendingName: string | null = null
+  for (const l of lines.slice(0, end)) {
+    if (NOT_TOTAL.test(l) || ITEM_SKIP.test(l) || NOT_NAME.test(l)) {
+      pendingName = null
+      continue
+    }
+    const amounts = amountsIn(l)
+    const name = l
+      .replace(AMOUNT, ' ')
+      .replace(/\b\d+\s*(x|@|×|pcs?)\b.*$/i, ' ')
+      .replace(/[^\p{L}\p{N}&'.\- ]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const letters = name.replace(/[^a-z]/gi, '').length
+    if (amounts.length && letters >= 3) {
+      items.push({ name: tidy(name), amount: amounts[amounts.length - 1] })
+      pendingName = null
+    } else if (amounts.length && pendingName && QTY_ONLY.test(l.replace(AMOUNT, ''))) {
+      items.push({ name: tidy(pendingName), amount: amounts[amounts.length - 1] })
+      pendingName = null
+    } else if (!amounts.length && letters >= 3) pendingName = name
+  }
+  return items.filter((i) => i.amount > 0).slice(0, 40)
+}
+
+const tidy = (s: string) => s.slice(0, 40).replace(/\b([A-Z])([A-Z]+)\b/g, (_, a: string, b: string) => a + b.toLowerCase())
 
 /** Picks the total, the store name and the date out of OCR text. Anything unsure is left out. */
 export function parseReceipt(text: string, today = new Date()): ReceiptGuess {
@@ -111,5 +162,7 @@ export function parseReceipt(text: string, today = new Date()): ReceiptGuess {
       break
     }
   }
+  const items = receiptItems(lines)
+  if (items.length >= 2) out.items = items
   return out
 }

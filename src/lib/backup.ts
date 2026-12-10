@@ -1,4 +1,6 @@
 import type {
+  Envelope,
+  EnvelopePlan,
   AppData,
   BackupFile,
   Budget,
@@ -308,6 +310,15 @@ export function validateBackup(input: unknown): Restorable {
     : []
 
   const s = d.settings as Record<string, unknown>
+  const envelopePlan = (raw: unknown): EnvelopePlan | undefined => {
+    if (!isObj(raw) || !Array.isArray(raw.items)) return undefined
+    const items = (raw.items as unknown[]).flatMap((e): Envelope[] =>
+      isObj(e) && str(e.id) && str(e.name) && isInt(e.amount) && e.amount >= 0
+        ? [{ id: e.id as string, name: (e.name as string).slice(0, 40), amount: e.amount, category: typeof e.category === 'string' ? e.category : undefined, savings: e.savings === true || undefined }]
+        : [],
+    )
+    return { items, payAmount: isPosInt(raw.payAmount) ? raw.payAmount : undefined }
+  }
   const rates: Record<string, number> = {}
   if (isObj(s.rates)) for (const [k, v] of Object.entries(s.rates)) if (/^[A-Z]{3}$/.test(k) && typeof v === 'number' && v > 0 && Number.isFinite(v)) rates[k] = v
   const settings: Settings = {
@@ -337,6 +348,9 @@ export function validateBackup(input: unknown): Restorable {
     // The language is chosen per device; a restore keeps the default.
     business: businessSettings(s.business, walletIds),
     ofw: ofwSettings(s.ofw),
+    recurringDismissed: Array.isArray(s.recurringDismissed) ? s.recurringDismissed.filter((k: unknown): k is string => typeof k === 'string').slice(0, 500) : undefined,
+    envelopes: envelopePlan(s.envelopes),
+    paydaySetupDone: s.paydaySetupDone === true || undefined,
   }
 
   return {

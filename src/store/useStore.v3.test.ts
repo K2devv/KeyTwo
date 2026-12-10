@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { walletBalances } from '../lib/derive'
+import { settled } from './db'
 import { useSaveStatus } from './useSaveStatus'
 import { handleStorageEvent, migratePersisted, STORE_KEY, STORE_VERSION, useStore } from './useStore'
 
@@ -122,7 +123,7 @@ describe('saving and syncing', () => {
     await vi.waitFor(() => expect(s().wallets.map((w) => w.name)).toEqual(['From other tab']))
   })
 
-  it('reports a failed save and clears the warning once saving works again', () => {
+  it('reports a failed save and clears the warning once saving works again', async () => {
     vi.stubGlobal(
       'localStorage',
       fakeStorage(() => {
@@ -131,9 +132,11 @@ describe('saving and syncing', () => {
     )
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     s().updateSettings({ displayName: 'A' })
+    await settled()
     expect(useSaveStatus.getState()).toEqual({ failed: true, reason: 'full' })
     vi.stubGlobal('localStorage', fakeStorage())
     s().updateSettings({ displayName: 'B' })
+    await settled()
     expect(useSaveStatus.getState().failed).toBe(false)
   })
 })

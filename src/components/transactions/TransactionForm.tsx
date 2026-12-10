@@ -5,10 +5,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { categoryNames, TRANSFER_CATEGORY } from '../../lib/categories'
 import { sparkle } from '../../lib/celebrate'
 import { RECURRENCE_LABELS, RECURRENCES, todayISO } from '../../lib/dates'
-import { budgetProgress, isForeign, rateFor } from '../../lib/derive'
-import { CURRENCIES, currencySymbol, formatMoney, formatPeso, fromCentavos, toCentavos } from '../../lib/money'
+import { isForeign } from '../../lib/derive'
+import { CURRENCIES, currencySymbol, formatMoney, formatPeso, fromCentavos } from '../../lib/money'
 import { parseBankMessage, type ParsedMessage } from '../../lib/parseMessage'
 import { guessCategory, knownTags, payeeHistory, suggestPayees, type PayeeSuggestion } from '../../lib/suggest'
+import { itemCategory, splitByCategory, type ReceiptGuess } from '../../lib/receiptItems'
+import { useT } from '../../lib/i18n'
 import { useWallets } from '../../store/hooks'
 import { useStore } from '../../store/useStore'
 import { toast } from '../../store/useToast'
@@ -34,6 +36,7 @@ import {
   type FriendRow,
   type SplitRow,
 } from './FormParts'
+import { amounts, budgetNudge, cents, checkBasics, checkShares, checkSplits, listFound, useVoiceEntry } from './txDraft'
 
 const TYPES = [
   { value: 'expense' as TxType, label: 'Expense', icon: ArrowUpRight },
@@ -41,27 +44,11 @@ const TYPES = [
   { value: 'transfer' as TxType, label: 'Transfer', icon: ArrowLeftRight },
 ]
 
-const cents = (s: string) => (s.trim() ? toCentavos(s) : 0)
-
-/** After saving an expense, warn when it pushed its category past 80% or 100% of the monthly budget. */
-function budgetNudge(category: string, amount: number, date: string) {
-  const { budgets, transactions } = useStore.getState()
-  if (!budgets.some((b) => b.category === category)) return
-  const month = new Date(`${date.slice(0, 7)}-01T00:00:00`)
-  const [p] = budgetProgress(
-    budgets.filter((b) => b.category === category),
-    transactions,
-    month,
-  )
-  const before = (p.spent - amount) / p.limit
-  if (p.share > 1 && before <= 1) toast(`Over your ${category} budget by ${formatPeso(-p.left)}`, { tone: 'error' })
-  else if (p.share >= 0.8 && before < 0.8) toast(`${Math.round(p.share * 100)}% of your ${category} budget used`, { tone: 'info' })
-}
-
 type Extra = 'tags' | 'receipts' | 'friends' | 'foreign' | 'favorite'
 
 /** Add / edit transaction modal (Expense, Income, Transfer, optionally planned/recurring). */
 export function TransactionForm() {
+  const tr = useT()
   const { open, editId, preset, info } = useUI((s) => s.txForm)
   const close = useUI((s) => s.closeTxForm)
   const existing = useStore((s) => s.transactions.find((t) => t.id === editId))
@@ -148,18 +135,7 @@ export function TransactionForm() {
 
   const src = allWallets.find((w) => w.id === walletId)
   const dst = allWallets.find((w) => w.id === toWalletId)
-  const srcForeign = isForeign(src)
-  const dstForeign = type === 'transfer' && isForeign(dst)
-  const srcCur = src?.currency ?? 'PHP'
-  const dstCur = dst?.currency ?? 'PHP'
-  const crossCurrency = type === 'transfer' && !!dst && srcCur !== dstCur
-  const amountCents = cents(amount)
-  // What the destination gets when currencies differ (typed, or worked out from today's rates).
-  const rateSrc = rateFor(srcCur, rates)
-  const rateDst = rateFor(dstCur, rates)
-  const suggestedReceived = crossCurrency && rateDst > 0 ? Math.round((amountCents * rateSrc) / rateDst) : 0
-  const receivedCents = received.trim() ? cents(received) : suggestedReceived
-  const pesoValue = !srcForeign ? amountCents : crossCurrency && !dstForeign ? receivedCents : Math.round(amountCents * rateSrc)
+  const { srcForeign, dstForeign, srcCur, dstCur, crossCurrency, amountCents, rateSrc, suggestedReceived, receivedCents, pesoValue } = amounts({ type, src, dst, amount, received, rates })
 
   const toggleExtra = (x: Extra) =>
     setExtras((prev) => {
@@ -265,35 +241,16 @@ export function TransactionForm() {
     setPasteOpen(true)
   }
 
-  const [canVoice, setCanVoice] = useState(false)
-  const [listening, setListening] = useState(false)
-  useEffect(() => {
-    let live = true
-    void import('../../lib/voice').then((m) => m.voiceSupported()).then((ok) => live && setCanVoice(ok))
-    return () => {
-      live = false
-    }
-  }, [])
-
   /** Voice entry: "Gastos 150 sa jeep", "sahod 25,000 sa BPI". */
-  const speak = async () => {
-    setListening(true)
-    setError('')
-    try {
-      const { listen, parseSpoken } = await import('../../lib/voice')
-      const heard = await listen()
-      const parsed = parseSpoken(heard, { wallets: allWallets, rules, transactions })
-      if (parsed) {
-        applyParsed(parsed)
-        setFillInfo({ found: parsed.found, from: `what you said: “${heard}”` })
-      }
-      else setError(`Heard “${heard}”, but no amount. Try “Gastos 150 sa jeep”.`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Voice entry stopped.')
-    } finally {
-      setListening(false)
-    }
-  }
+  const { canVoice, listening, speak } = useVoiceEntry({
+    context: { wallets: allWallets, rules, transactions },
+    onStart: () => setError(''),
+    onParsed: (parsed, heard) => {
+      applyParsed(parsed)
+      setFillInfo({ found: parsed.found, from: `what you said: “${heard}”` })
+    },
+    onError: setError,
+  })
 
   const fillFromText = () => {
     const parsed = parse(pasteText)
@@ -315,25 +272,14 @@ export function TransactionForm() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!(amountCents > 0)) return setError('Enter an amount greater than zero.')
-    if (!walletId) return setError('Choose a wallet.')
-    if (type === 'transfer') {
-      if (!toWalletId) return setError('Choose where the money goes.')
-      if (toWalletId === walletId) return setError('Pick two different wallets for a transfer.')
-      if (crossCurrency && !(receivedCents > 0)) return setError(`Enter how much ${dst?.name ?? 'the other wallet'} receives.`)
-    }
-    if (srcForeign && !(rateSrc > 0) && !(crossCurrency && !dstForeign)) return setError(`Set the ${srcCur} exchange rate in Settings first.`)
-    if (!(pesoValue > 0)) return setError('The peso value of this amount is zero. Check the exchange rate.')
+    const basics = checkBasics({ type, amountCents, pesoValue, walletId, toWalletId, crossCurrency, receivedCents, receiverName: dst?.name, srcForeign, dstForeign, srcCurrency: srcCur, rateSrc })
+    if (basics) return setError(basics)
 
     let splits: Transaction['splits']
     if (splitOn && type !== 'transfer') {
-      splits = splitRows.map((r) => ({ category: r.category, amount: cents(r.amount) })).filter((r) => r.amount > 0)
-      const merged = new Map<string, number>()
-      for (const s of splits) merged.set(s.category, (merged.get(s.category) ?? 0) + s.amount)
-      splits = [...merged].map(([c, a]) => ({ category: c, amount: a })).sort((x, y) => y.amount - x.amount)
-      if (splits.some((s) => Number.isNaN(s.amount))) return setError('Check the split amounts.')
-      if (splits.reduce((sum, s) => sum + s.amount, 0) !== pesoValue) return setError(`The split lines must add up to ${formatPeso(pesoValue)}.`)
-      if (splits.length < 2) splits = undefined
+      const checked = checkSplits(splitRows, pesoValue)
+      if (!checked.ok) return setError(checked.error)
+      splits = checked.value
     }
     const foreign = foreignOn && cents(foreignAmount) > 0 ? { currency: foreignCurrency, amount: cents(foreignAmount) } : undefined
 
@@ -358,11 +304,10 @@ export function TransactionForm() {
     }
 
     if (friendsOn) {
-      const shares = friends.map((f) => ({ person: f.person.trim(), amount: cents(f.amount) })).filter((f) => f.person || f.amount)
-      if (shares.some((s) => !s.person)) return setError('Add a name for everyone you split with.')
-      if (shares.some((s) => !(s.amount > 0))) return setError('Enter each person’s share.')
+      const checked = checkShares(friends, pesoValue)
+      if (!checked.ok) return setError(checked.error)
+      const shares = checked.value
       const owed = shares.reduce((sum, s) => sum + s.amount, 0)
-      if (owed > pesoValue) return setError('Their shares add up to more than the bill.')
       if (shares.length) {
         const created = useStore.getState().addSharedExpense(data, shares)
         toast(`Split ${formatPeso(pesoValue)}: ${shares.length === 1 ? shares[0].person + ' owes' : shares.length + ' people owe'} you ${formatPeso(owed)}`, {
@@ -406,6 +351,29 @@ export function TransactionForm() {
 
   const noun = TYPES.find((t) => t.value === type)!.label.toLowerCase()
   const suggestions = useMemo(() => suggestPayees(history, type, payee), [history, type, payee])
+
+  /**
+   * A receipt with item lines in different categories (groceries and shampoo, say): offer to split
+   * it. Each line's category comes from your rules and history, then a built-in word list; what the
+   * lines don't cover (VAT, service charge, a line OCR missed) goes to the biggest part.
+   */
+  const offerItemSplit = (g: ReceiptGuess) => {
+    const items = g.items ?? []
+    const fallback = guessCategory(g.payee ?? payee, 'expense', rules, history) ?? category
+    const parts = splitByCategory(items, g.amount, (name) => guessCategory(name, 'expense', rules, history) ?? itemCategory(name) ?? fallback)
+    toast(tr('lines.found', { count: items.length }), {
+      action:
+        parts.length >= 2
+          ? {
+              label: tr('lines.split'),
+              onClick: () => {
+                setSplitRows(parts.map((p) => newSplitRow(p.category, String(fromCentavos(p.amount)))))
+                setSplitOn(true)
+              },
+            }
+          : undefined,
+    })
+  }
   const showFavorites = !existing && !preset?.planned && favorites.length > 0
 
   const chips: { key: Extra; label: string; icon: typeof Hash; show: boolean }[] = [
@@ -696,6 +664,7 @@ export function TransactionForm() {
                     if (g.amount !== undefined) setAmount(String(fromCentavos(g.amount)))
                     if (g.payee && !payee.trim()) setPayee(g.payee)
                     if (g.date) setDate(g.date)
+                    if (type === 'expense' && g.items) offerItemSplit(g)
                   }}
                 />
               </Reveal>
@@ -770,15 +739,6 @@ export function TransactionForm() {
       )}
     </Modal>
   )
-}
-
-/** ["amount", "payee", "date"] → "the amount, payee and date". */
-function listFound(found: string[]): string {
-  const words = found.filter((f) => f !== 'wallets').map((f) => (f === 'wallet' ? 'wallet' : f))
-  if (found.includes('wallets')) words.push('both wallets')
-  if (!words.length) return 'what it could'
-  const last = words.pop()!
-  return `the ${words.length ? `${words.join(', ')} and ${last}` : last}`
 }
 
 function Note({ children }: { children: ReactNode }) {
