@@ -1,245 +1,25 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
-import { defaultSettings, makeBackup, validateBackup } from '../lib/backup'
+import { persist } from 'zustand/middleware'
+import { makeBackup, validateBackup } from '../lib/backup'
 import { ADJUSTMENT_CATEGORY, DEBT_CATEGORY, defaultCategories, FALLBACK_CATEGORY, withUsedCategories } from '../lib/categories'
 import { todayISO } from '../lib/dates'
 import { isForeign, nextDueAfter, rateFor, syncCardBills, walletBalances } from '../lib/derive'
 import { newId } from '../lib/id'
 import { syncInstallments } from '../lib/loans'
 import { makeDemoData } from '../lib/seed'
-import type {
-  AppData,
-  BackupFile,
-  Category,
-  CategoryRule,
-  CategoryType,
-  Debt,
-  DebtPayment,
-  Favorite,
-  Goal,
-  Installment,
-  Paluwagan,
-  Challenge,
-  Customer,
-  Security,
-  Settings,
-  SplitGroup,
-  Transaction,
-  Wallet,
-  Wish,
-} from '../types'
-import { reportSaveFailure, reportSaveOk } from './useSaveStatus'
-import { resetVault, updateMirror, vaultGet, vaultSet } from './vault'
+import type { AppData, Debt, DebtPayment, Transaction } from '../types'
+import { DATA_NAME, dataStorage, isDataKey, markHydrated, onOtherTabSaved } from './db'
+import { resetVault, updateMirror } from './vault'
+import type { Actions } from './storeTypes'
+import { STORE_VERSION, migratePersisted, emptyData } from './migrate'
 
+export { defaultSecurity, migratePersisted, STORE_VERSION } from './migrate'
+export type { BulkPatch, FriendShare, ItemKinds, PostOptions, SharedExpense, WalletRemoval } from './storeTypes'
 export { validateBackup }
 
 type Data = AppData
 
-export interface WalletRemoval {
-  wallet: Wallet
-  transactions: Transaction[]
-  /** Other wallets whose opening balance was adjusted so their current balance stays the same. */
-  adjusted: { id: string; openingBalance: number }[]
-  installments: Installment[]
-  favorites: Favorite[]
-}
-
-export interface PostOptions {
-  amount?: number
-  date?: string
-  walletId?: string
-}
-
-/** Changes applied to many transactions at once. Category changes only touch matching income/expense rows. */
-export interface BulkPatch {
-  category?: { type: CategoryType; name: string }
-  walletId?: string
-  addTag?: string
-  removeTag?: string
-}
-
-export interface FriendShare {
-  person: string
-  /** Centavos this friend owes you. */
-  amount: number
-}
-
-/** What `addSharedExpense` created, for undo. */
-export interface SharedExpense {
-  txIds: string[]
-  debtIds: string[]
-}
-
-/** The simple lists that are saved and removed whole (barkada groups, paluwagan, wishlist). */
-export interface ItemKinds {
-  groups: SplitGroup
-  paluwagans: Paluwagan
-  wishes: Wish
-  challenges: Challenge
-  customers: Customer
-}
-
-interface Actions {
-  /** Adds the item, or replaces the one with the same id. */
-  saveItem: <K extends keyof ItemKinds>(kind: K, item: ItemKinds[K]) => void
-  /** Removes it and returns it (for undo). */
-  removeItem: <K extends keyof ItemKinds>(kind: K, id: string) => ItemKinds[K] | null
-  addWallet: (w: Omit<Wallet, 'id' | 'order' | 'archived'>) => string
-  updateWallet: (id: string, patch: Partial<Omit<Wallet, 'id'>>) => void
-  /**
-   * Deletes the wallet and every transaction that touches it. Transfers to or from other wallets are
-   * folded into those wallets' opening balances, so their balances don't change. Returns what changed (for undo).
-   */
-  deleteWallet: (id: string) => WalletRemoval | null
-  restoreWallet: (removal: Omit<WalletRemoval, 'adjusted' | 'installments' | 'favorites'> & Partial<WalletRemoval>) => void
-  reorderWallets: (orderedIds: string[]) => void
-  /**
-   * Records the difference between KeyTwo's balance and the real one (bank app, statement, market value)
-   * as an adjustment that doesn't count as income or spending. Returns its id, or null when they match.
-   */
-  checkBalance: (walletId: string, actual: number, note?: string) => string | null
-
-  addTransaction: (tx: Omit<Transaction, 'id'>) => string
-  updateTransaction: (id: string, patch: Partial<Omit<Transaction, 'id'>>) => void
-  /** Returns the removed transaction (for undo). */
-  deleteTransaction: (id: string) => Transaction | null
-  restoreTransactions: (txs: Transaction[]) => void
-  /** Adds imported rows (e.g. from CSV) and registers any new categories they use. Returns their ids. */
-  importTransactions: (rows: Omit<Transaction, 'id'>[]) => string[]
-  /**
-   * Record a planned item as paid/received (today unless a date is given, for the planned amount unless
-   * another is given), then advance it (recurring) or remove it (one-off). Returns the posted id.
-   */
-  postPlanned: (id: string, opts?: PostOptions) => string | null
-  /** Move a planned item to its next due date without recording it (card bills are dismissed for that statement). */
-  skipPlanned: (id: string) => void
-  /** Create, resize or remove the planned card-bill payments. Safe to call often. */
-  syncCardBills: () => void
-  /** Post installment charges that have come due. Safe to call often. */
-  syncInstallments: () => void
-
-  /** Applies one change to many transactions. Returns their previous versions (for undo). */
-  bulkUpdate: (ids: string[], patch: BulkPatch) => Transaction[]
-  /** Returns the removed transactions (for undo). */
-  deleteTransactions: (ids: string[]) => Transaction[]
-  /** Puts back earlier versions of transactions (undo for bulk edits). */
-  replaceTransactions: (previous: Transaction[]) => void
-  /**
-   * Records a bill you paid for a group: your share as an expense, and each friend's share as money
-   * they owe you (Debts), all paid from the same wallet.
-   */
-  addSharedExpense: (tx: Omit<Transaction, 'id'>, shares: FriendShare[]) => SharedExpense
-  undoSharedExpense: (created: SharedExpense) => void
-
-  addFavorite: (f: Omit<Favorite, 'id'>) => string
-  updateFavorite: (id: string, patch: Partial<Omit<Favorite, 'id'>>) => void
-  deleteFavorite: (id: string) => Favorite | null
-  restoreFavorite: (f: Favorite) => void
-  /** Records a favourite as a transaction dated today. Returns the new transaction id. */
-  recordFavorite: (id: string) => string | null
-
-  addRule: (r: Omit<CategoryRule, 'id'>) => string
-  deleteRule: (id: string) => void
-
-  addInstallment: (i: Omit<Installment, 'id' | 'createdAt'>) => string
-  /** Stops a plan. Charges already posted stay on the card. */
-  deleteInstallment: (id: string) => Installment | null
-  restoreInstallment: (i: Installment) => void
-
-  addCategory: (c: Category) => void
-  /** Rename and/or recolour. A rename also moves that category's transactions and budget. */
-  updateCategory: (type: CategoryType, name: string, patch: Partial<Pick<Category, 'name' | 'color'>>) => void
-  /** Deletes a category; its transactions move to "Other" and its budget is removed. */
-  deleteCategory: (type: CategoryType, name: string) => void
-
-  setBudget: (category: string, limit: number, opts?: { rollover?: boolean }) => void
-  removeBudget: (category: string) => void
-
-  addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => string
-  updateGoal: (id: string, patch: Partial<Omit<Goal, 'id'>>) => void
-  deleteGoal: (id: string) => Goal | null
-  restoreGoal: (g: Goal) => void
-  /** Add (or with a negative amount, take out) manually tracked savings. */
-  contributeGoal: (id: string, amount: number) => void
-
-  /** Records a debt; with `walletId`, also records the money moving in or out of that wallet. */
-  addDebt: (d: Omit<Debt, 'id' | 'payments' | 'txId'>, walletId?: string) => string
-  updateDebt: (id: string, patch: Partial<Pick<Debt, 'person' | 'note' | 'dueDate' | 'principal' | 'date' | 'loan'>>) => void
-  /** Records a repayment; with `walletId`, also records the money in that wallet. */
-  addDebtPayment: (debtId: string, p: Omit<DebtPayment, 'id' | 'txId'>, walletId?: string) => void
-  deleteDebtPayment: (debtId: string, paymentId: string) => void
-  /** Deletes the debt record. Wallet transactions it created stay, so balances don't change. */
-  deleteDebt: (id: string) => Debt | null
-  restoreDebt: (d: Debt) => void
-
-  updateSettings: (patch: Partial<Settings>) => void
-  toggleBalanceHidden: () => void
-  updateSecurity: (patch: Partial<Security>) => void
-  /** Records that a backup was just exported. */
-  markBackedUp: () => void
-
-  loadDemo: () => void
-  resetAll: () => void
-  exportData: () => BackupFile
-  importData: (data: unknown) => void
-}
-
-export const STORE_KEY = 'keytwo-data'
-export const STORE_VERSION = 6
-
-export const defaultSecurity: Security = { autoLockMinutes: 5 }
-
-const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
-
-/** Upgrades persisted data from older schema versions. */
-export function migratePersisted(persisted: unknown, version: number): Data {
-  const p = (persisted ?? {}) as Partial<Data>
-  const transactions = arr<Transaction>(p.transactions)
-  const data: Data = {
-    wallets: arr<Wallet>(p.wallets),
-    transactions,
-    settings: { ...defaultSettings, ...p.settings },
-    // v1–v2 had fixed categories; v3 stores them so they can be edited.
-    categories: withUsedCategories(arr<Category>(p.categories).length ? arr<Category>(p.categories) : defaultCategories(), transactions),
-    budgets: arr(p.budgets),
-    goals: arr(p.goals),
-    debts: arr(p.debts),
-    // v4: installments, favourites and category rules.
-    installments: arr(p.installments),
-    favorites: arr(p.favorites),
-    rules: arr(p.rules),
-    // v5: barkada split groups, paluwagan and the wishlist.
-    groups: arr(p.groups),
-    paluwagans: arr(p.paluwagans),
-    wishes: arr(p.wishes),
-    // v6: ipon challenges and the business listahan.
-    challenges: arr(p.challenges),
-    customers: arr(p.customers),
-    security: { ...defaultSecurity, ...p.security },
-  }
-  if (version < 2) data.settings.theme = data.settings.theme ?? 'system'
-  return data
-}
-
-const emptyData = (): Data => ({
-  wallets: [],
-  transactions: [],
-  settings: { ...defaultSettings },
-  categories: defaultCategories(),
-  budgets: [],
-  goals: [],
-  debts: [],
-  installments: [],
-  favorites: [],
-  rules: [],
-  groups: [],
-  paluwagans: [],
-  wishes: [],
-  challenges: [],
-  customers: [],
-  security: { ...defaultSecurity },
-})
-
+export const STORE_KEY = DATA_NAME
 const tagged = (tags: string[] | undefined, add?: string, remove?: string): string[] | undefined => {
   let next = tags ?? []
   if (remove) next = next.filter((t) => t !== remove)
@@ -251,30 +31,11 @@ const tagged = (tags: string[] | undefined, add?: string, remove?: string): stri
 const renameSplits = (t: Transaction, from: string, to: string): Transaction =>
   t.splits?.some((s) => s.category === from) ? { ...t, splits: t.splits.map((s) => (s.category === from ? { ...s, category: to } : s)) } : t
 
-/**
- * localStorage that never throws. A failed write (storage full, blocked, private mode) is reported
- * so the app can warn instead of silently losing changes.
- */
-const safeStorage: StateStorage = {
-  getItem: (name) => {
-    try {
-      return vaultGet(name)
-    } catch {
-      return null
-    }
-  },
-  setItem: (name, value) => {
-    // Skipped while the encrypted store is still locked (see vault.ts).
-    vaultSet(name, value, (err) => (err ? reportSaveFailure(err) : reportSaveOk()))
-  },
-  removeItem: (name) => {
-    try {
-      localStorage.removeItem(name)
-    } catch {
-      /* nothing to remove */
-    }
-  },
-}
+let resolveReady: () => void = () => undefined
+const ready = new Promise<void>((r) => (resolveReady = r))
+
+/** Resolves once the saved data has been loaded (or found locked). Render after this. */
+export const whenStoreReady = () => ready
 
 const withoutIds = (txs: Transaction[], ids: Set<string>) => txs.filter((t) => !ids.has(t.id))
 
@@ -707,8 +468,13 @@ export const useStore = create<Data & Actions>()(
     {
       name: STORE_KEY,
       version: STORE_VERSION,
-      storage: createJSONStorage(() => safeStorage),
+      storage: dataStorage,
       migrate: (persisted, version) => migratePersisted(persisted, version) as Data & Actions,
+      // Saving starts only once what was on disk is loaded, so the empty start-up state never overwrites it.
+      onRehydrateStorage: () => (state) => {
+        markHydrated(state ? persistedValue() : null)
+        resolveReady()
+      },
       partialize: (s) => ({
         wallets: s.wallets,
         transactions: s.transactions,
@@ -732,10 +498,10 @@ export const useStore = create<Data & Actions>()(
 )
 
 /** The store as it is saved (same shape the persist middleware writes), for turning encryption on or off. */
-export function persistedJSON(): string {
+export function persistedValue(): { state: Data; version: number } {
   const s = useStore.getState()
   const { partialize } = useStore.persist.getOptions()
-  return JSON.stringify({ state: partialize ? partialize(s) : s, version: STORE_VERSION })
+  return { state: (partialize ? partialize(s) : s) as Data, version: STORE_VERSION }
 }
 
 /**
@@ -743,12 +509,17 @@ export function persistedJSON(): string {
  * (Rehydrating doesn't write back, so two tabs can't ping-pong.)
  */
 export function handleStorageEvent(e: Pick<StorageEvent, 'key'>) {
-  if (e.key === STORE_KEY || e.key === null) void useStore.persist.rehydrate()
+  if (isDataKey(e.key)) void useStore.persist.rehydrate()
 }
 
 /** Keeps every open tab in sync. Returns a function that stops listening. */
 export function startCrossTabSync(): () => void {
   if (typeof window === 'undefined') return () => undefined
+  // IndexedDB: tabs tell each other through a BroadcastChannel. localStorage fallback: storage events.
+  const stopChannel = onOtherTabSaved(() => void useStore.persist.rehydrate())
   window.addEventListener('storage', handleStorageEvent)
-  return () => window.removeEventListener('storage', handleStorageEvent)
+  return () => {
+    stopChannel()
+    window.removeEventListener('storage', handleStorageEvent)
+  }
 }

@@ -6,12 +6,14 @@ import { TNavLink } from '../ui/TLink'
 import { readPref, writePref } from '../../lib/prefs'
 import { LogoMark } from './Logo'
 import { NAV_SECTIONS } from './nav'
+import { useT } from '../../lib/i18n'
 import { DUR, GENTLE, SNAPPY } from '../../lib/motion'
 
 const STORAGE_KEY = 'keytwo-sidebar-collapsed'
 const fade = { initial: { opacity: 0, x: -6 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -6 }, transition: { duration: DUR.press } }
 
 export function Sidebar() {
+  const t = useT()
   const [collapsed, setCollapsed] = useState(() => readPref(STORAGE_KEY, ['0', '1'] as const, '0') === '1')
 
   const toggle = () => {
@@ -60,7 +62,7 @@ export function Sidebar() {
               <AnimatePresence initial={false} mode="wait">
                 {!collapsed ? (
                   <motion.div key="t" {...fade} className="px-3 text-[10.5px] font-semibold tracking-[0.14em] whitespace-nowrap text-dim uppercase">
-                    {section.title}
+                    {t(section.title)}
                   </motion.div>
                 ) : (
                   <motion.div key="d" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} exit={{ scaleX: 0 }} className="mx-auto mt-2 h-px w-6 bg-line" />
@@ -73,7 +75,7 @@ export function Sidebar() {
                   <TNavLink
                     to={to}
                     end={to === '/'}
-                    title={collapsed ? label : undefined}
+                    title={collapsed ? t(label) : undefined}
                     className={({ isActive }) =>
                       `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${collapsed ? 'justify-center' : ''} ${
                         isActive ? 'font-semibold text-ink' : 'text-muted hover:bg-card-2 hover:text-ink'
@@ -98,7 +100,7 @@ export function Sidebar() {
                         <AnimatePresence initial={false}>
                           {!collapsed && (
                             <motion.span key="l" {...fade} className="relative whitespace-nowrap">
-                              {label}
+                              {t(label)}
                             </motion.span>
                           )}
                         </AnimatePresence>

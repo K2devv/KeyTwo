@@ -30,6 +30,7 @@ public class KeyTwoWidget extends AppWidgetProvider {
         for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoWidget.class))) manager.updateAppWidget(id, views(context));
         for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoBillWidget.class))) manager.updateAppWidget(id, KeyTwoBillWidget.views(context));
         for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoGoalWidget.class))) manager.updateAppWidget(id, KeyTwoGoalWidget.views(context));
+        for (int id : manager.getAppWidgetIds(new ComponentName(context, KeyTwoForecastWidget.class))) manager.updateAppWidget(id, KeyTwoForecastWidget.views(context));
     }
 
     /** Opens KeyTwo, on a given screen when path is set. */

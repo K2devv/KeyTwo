@@ -1,4 +1,5 @@
-import type { ChatCompletionMessageParam, WebWorkerMLCEngine } from '@mlc-ai/web-llm'
+import type { ChatCompletionMessageParam, ChatCompletionRequest } from '@mlc-ai/web-llm'
+import type { FromWorker, ToWorker } from './llm.worker'
 import { create } from 'zustand'
 import { languageOf, withoutThinking } from './replyText'
 
@@ -58,8 +59,52 @@ export const useLocalModel = create<ModelState>(() => ({
   f16: false,
 }))
 
-let engine: WebWorkerMLCEngine | null = null
+/** The model runs in a worker (llm.worker.ts); `engine` is true once a model is loaded there. */
+let worker: Worker | null = null
+let engine = false
 let loading: Promise<void> | null = null
+let nextId = 1
+const calls = new Map<number, { resolve: (text: string) => void; reject: (err: Error) => void; onDelta?: (delta: string) => void }>()
+
+function getWorker(): Worker {
+  if (worker) return worker
+  const w = new Worker(new URL('./llm.worker.ts', import.meta.url), { type: 'module' })
+  w.addEventListener('message', (e: MessageEvent<FromWorker>) => {
+    const m = e.data
+    if (m.type === 'progress') {
+      useLocalModel.setState({ progress: m.progress, detail: friendlyProgress(m.text) })
+      return
+    }
+    const pending = calls.get(m.id)
+    if (!pending) return
+    if (m.type === 'delta') pending.onDelta?.(m.text)
+    else {
+      calls.delete(m.id)
+      if (m.type === 'ok') pending.resolve(m.text ?? '')
+      else pending.reject(new Error(m.message))
+    }
+  })
+  w.addEventListener('error', (e) => {
+    for (const c of calls.values()) c.reject(new Error(e.message || 'The AI model stopped.'))
+    calls.clear()
+    worker = null
+    engine = false
+  })
+  worker = w
+  return w
+}
+
+type Request = ToWorker extends infer T ? (T extends { id: number } ? Omit<T, 'id'> : never) : never
+
+function call(req: Request, onDelta?: (delta: string) => void): Promise<string> {
+  const id = nextId++
+  return new Promise((resolve, reject) => {
+    calls.set(id, { resolve, reject, onDelta })
+    getWorker().postMessage({ ...req, id } as ToWorker)
+  })
+}
+
+const chat = (request: ChatCompletionRequest, onDelta?: (delta: string) => void) => call({ type: 'chat', request }, onDelta)
 
 type Adapter = { features: { has: (f: string) => boolean } }
 type GPUish = { requestAdapter: () => Promise<Adapter | null> }
@@ -91,16 +136,13 @@ export function startModel(size: ModelSize): Promise<void> {
     localStorage.setItem(CHOICE_KEY, size)
     useLocalModel.setState({ size, status: 'loading', progress: 0, detail: 'Starting…' })
     try {
-      const { CreateWebWorkerMLCEngine } = await import('@mlc-ai/web-llm')
-      if (engine) await engine.unload()
-      engine = await CreateWebWorkerMLCEngine(new Worker(new URL('./llm.worker.ts', import.meta.url), { type: 'module' }), modelId(size), {
-        initProgressCallback: (r) => useLocalModel.setState({ progress: r.progress, detail: friendlyProgress(r.text) }),
-      })
+      engine = false
+      await call({ type: 'load', model: modelId(size) })
+      engine = true
       useLocalModel.setState({ status: 'ready', progress: 1, detail: '' })
-      const { deleteModelAllInfoInCache } = await import('@mlc-ai/web-llm')
-      for (const id of OLD_MODELS) void deleteModelAllInfoInCache(id).catch(() => undefined)
+      void call({ type: 'delete', models: OLD_MODELS }).catch(() => undefined)
     } catch (err) {
-      engine = null
+      engine = false
       useLocalModel.setState({ status: 'error', detail: explain(err) })
     } finally {
       loading = null
@@ -130,20 +172,17 @@ export async function turnOffModel(remove = false) {
   const size = useLocalModel.getState().size
   localStorage.removeItem(CHOICE_KEY)
   try {
-    await engine?.unload()
+    if (engine) await call({ type: 'unload' })
   } catch {
     /* already stopped */
   }
-  engine = null
-  if (remove && size) {
-    const { deleteModelAllInfoInCache } = await import('@mlc-ai/web-llm')
-    for (const id of [MODELS[size].f16, MODELS[size].f32]) await deleteModelAllInfoInCache(id).catch(() => undefined)
-  }
+  engine = false
+  if (remove && size) await call({ type: 'delete', models: [MODELS[size].f16, MODELS[size].f32] }).catch(() => undefined)
   useLocalModel.setState({ status: 'off', size: null, progress: 0, detail: '' })
 }
 
 export function stopReply() {
-  engine?.interruptGenerate()
+  if (engine) worker?.postMessage({ type: 'interrupt' } satisfies ToWorker)
 }
 
 const SYSTEM = `You are KeyTwo Coach, a friendly money coach inside KeyTwo, a personal finance app used in the Philippines. Amounts are in Philippine pesos (₱).
@@ -174,7 +213,7 @@ export interface ReplyInput {
 export async function suggestCategory(payee: string, categories: string[]): Promise<string | null> {
   if (!engine || useLocalModel.getState().status !== 'ready' || !payee.trim() || !categories.length) return null
   try {
-    const res = await engine.chat.completions.create({
+    const answer = await chat({
       messages: [
         {
           role: 'system',
@@ -186,7 +225,7 @@ export async function suggestCategory(payee: string, categories: string[]): Prom
       max_tokens: 12,
       extra_body: { enable_thinking: false },
     })
-    const text = withoutThinking(res.choices[0]?.message?.content ?? '').trim().toLowerCase().replace(/[."']/g, '')
+    const text = withoutThinking(answer).trim().toLowerCase().replace(/[."']/g, '')
     return categories.find((c) => c.toLowerCase() === text) ?? categories.find((c) => text.includes(c.toLowerCase())) ?? null
   } catch {
     return null
@@ -203,7 +242,9 @@ export async function writeReply(input: ReplyInput, onText: (text: string) => vo
     // Small models follow the last thing they read, so the language rule is repeated here.
     { role: 'user', content: lang === 'English' ? input.question : `${input.question}\n\n(Please answer in simple English.)` },
   ]
-  const stream = await engine.chat.completions.create({
+  let text = ''
+  const full = await chat(
+    {
     messages,
     stream: true,
     temperature: 0.3,
@@ -211,14 +252,11 @@ export async function writeReply(input: ReplyInput, onText: (text: string) => vo
     max_tokens: 260,
     // Qwen 3.5 can "think" before answering; that's slow on a phone and not needed for short replies.
     extra_body: { enable_thinking: false },
-  })
-  let text = ''
-  for await (const chunk of stream) {
-    const delta = chunk.choices[0]?.delta?.content ?? ''
-    if (delta) {
+    },
+    (delta) => {
       text += delta
       onText(withoutThinking(text))
-    }
-  }
-  return withoutThinking(text)
+    },
+  )
+  return withoutThinking(full || text)
 }

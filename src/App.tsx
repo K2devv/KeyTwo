@@ -14,8 +14,10 @@ import { setLanguage } from './lib/i18n'
 // Pages are code-split (see lib/routes); AppShell shows a skeleton while a chunk loads.
 // Only seen once, on the first start: kept out of the start-up bundle.
 const Onboarding = lazy(() => loadChunk(() => import('./pages/Onboarding')).then((m) => ({ default: m.Onboarding })))
-// The first screen starts loading straight away, alongside the app shell.
-if (useStore.getState().settings.onboarded) void pages.Home.preload()
+
+// A household snapshot link (/household#code) opens a read-only page, apart from this device's own data.
+const HouseholdView = lazy(() => import('./pages/HouseholdView').then((m) => ({ default: m.HouseholdView })))
+const isHouseholdLink = () => typeof location !== 'undefined' && location.pathname.startsWith('/household')
 
 const loadMotionFeatures = () => import('./lib/motionFeatures').then((m) => m.default)
 
@@ -32,6 +34,15 @@ export default function App() {
   useEffect(() => {
     if (onboarded) prefetchPages()
   }, [onboarded])
+
+  if (isHouseholdLink())
+    return (
+      <LazyMotion features={loadMotionFeatures} strict>
+        <Suspense fallback={null}>
+          <HouseholdView />
+        </Suspense>
+      </LazyMotion>
+    )
 
   return (
     <LazyMotion features={loadMotionFeatures} strict>

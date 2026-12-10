@@ -3,8 +3,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { biometricsAvailable, checkPin, hashPin, PIN_PATTERN, randomSalt, registerBiometric } from '../../lib/lock'
 import { useLock } from '../../store/useLock'
 import { clearNativeBio, enrollNativeBio, NATIVE_BIO_ID, nativeBioStatus } from '../../lib/bioKey'
-import { persistedJSON, STORE_KEY, useStore } from '../../store/useStore'
-import { disableVault, enableVault, rekeyVault, vaultEnabled } from '../../store/vault'
+import { persistedValue, useStore } from '../../store/useStore'
+import { disableVault, enableVault, rekeyVault } from '../../store/db'
+import { vaultEnabled } from '../../store/vault'
 import { toast } from '../../store/useToast'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
@@ -171,12 +172,12 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
         }
       }
       if (mode === 'encrypt') {
-        await enableVault(current, security, STORE_KEY, persistedJSON())
+        await enableVault(current, security, persistedValue())
         toast('Your data is now encrypted with your PIN')
         return onClose()
       }
       if (mode === 'decrypt' || (mode === 'remove' && vaultEnabled())) {
-        await disableVault(STORE_KEY, persistedJSON())
+        await disableVault(persistedValue())
         if (mode === 'decrypt') {
           toast('Encryption turned off', { tone: 'info' })
           return onClose()
@@ -192,7 +193,7 @@ function PinDialog({ mode, onClose }: { mode: Mode | null; onClose: () => void }
       if (pin !== confirm) return setError('The two PINs don’t match.')
       const salt = randomSalt()
       useStore.getState().updateSecurity({ salt, pinHash: await hashPin(pin, salt) })
-      if (vaultEnabled()) await rekeyVault(pin, useStore.getState().security, STORE_KEY, persistedJSON())
+      if (vaultEnabled()) await rekeyVault(pin, useStore.getState().security, persistedValue())
       // The phone's fingerprint unlock kept the old PIN: set it up again with the new one.
       if (useStore.getState().security.credentialId === NATIVE_BIO_ID) {
         await clearNativeBio()

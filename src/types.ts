@@ -397,6 +397,30 @@ export interface Settings {
   language?: 'en' | 'fil'
   business?: BusinessSettings
   ofw?: OfwSettings
+  /** Recurring payments the user said aren't bills (keys from `lib/recurring.ts`). */
+  recurringDismissed?: string[]
+  /** Payday envelopes: each payday's money split into jobs before it's spent. */
+  envelopes?: EnvelopePlan
+  /** The "set up your first payday" walkthrough was finished or put away. */
+  paydaySetupDone?: boolean
+}
+
+/** One job for a payday's money: savings first, then bills and spending categories. */
+export interface Envelope {
+  id: string
+  name: string
+  /** Centavos per payday. */
+  amount: number
+  /** Expense category it pays for: its spending this cycle is counted against the envelope. */
+  category?: string
+  /** Pay yourself first: savings come off the top. */
+  savings?: boolean
+}
+
+export interface EnvelopePlan {
+  items: Envelope[]
+  /** Usual pay per payday, centavos (the planned pay is used when this is missing). */
+  payAmount?: number
 }
 
 export interface TaxSettings {

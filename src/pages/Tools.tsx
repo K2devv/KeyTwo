@@ -20,6 +20,7 @@ import { Money } from '../components/ui/Money'
 import { Switch } from '../components/ui/Switch'
 import { SNAPPY } from '../lib/motion'
 import { useStore } from '../store/useStore'
+import { HouseholdShare } from '../components/tools/HouseholdShare'
 
 interface Tool {
   id: string
@@ -124,6 +125,7 @@ function HouseholdTool() {
           <li>Add expenses as usual. Budgets and bills are shared; each entry remembers who added it.</li>
         </ol>
       </ToolPanel>
+      <HouseholdShare />
       {split.length > 0 && (
         <ToolPanel title="Who spent what this month">
           <ul className="divide-y divide-line">

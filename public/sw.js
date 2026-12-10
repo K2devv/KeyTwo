@@ -21,19 +21,33 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-// The page sends the files it loaded; cache them and drop hashed assets from older builds.
+// The page sends the files it loaded; cache them. Then drop code from older builds only: the build's
+// file list (/asset-manifest.json) says what is current. Big features used now and then (the AI
+// model's code, receipt reading, PDF import) are cached on first use and kept until a new version,
+// not downloaded again on every visit.
+async function currentFiles() {
+  try {
+    const res = await fetch('/asset-manifest.json', { cache: 'no-store' })
+    if (!res.ok) return null
+    const { files } = await res.json()
+    return Array.isArray(files) ? new Set(files) : null
+  } catch {
+    return null // offline: keep everything
+  }
+}
+
 self.addEventListener('message', (event) => {
   if (event.data?.type !== 'cache-urls') return
   const urls = event.data.urls.filter((u) => typeof u === 'string')
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
       await Promise.all(urls.map((u) => cache.match(u).then((hit) => hit || cache.add(u).catch(() => undefined))))
-      const keep = new Set(urls.map((u) => new URL(u, self.location.origin).pathname))
+      const current = await currentFiles()
+      if (!current) return
       for (const req of await cache.keys()) {
         const path = new URL(req.url).pathname
-        // Only old code is dropped: images (bank logos) are kept even if this visit didn't show them,
-        // so a wallet's logo still appears offline.
-        if (path.startsWith('/assets/') && /\.(js|css)$/.test(path) && !keep.has(path)) await cache.delete(req)
+        // Images (bank logos) are kept even if this visit didn't show them, so logos still appear offline.
+        if (path.startsWith('/assets/') && /\.(js|mjs|css|wasm)$/.test(path) && !current.has(path)) await cache.delete(req)
       }
     }),
   )

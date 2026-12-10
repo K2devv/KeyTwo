@@ -11,6 +11,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { Money } from '../ui/Money'
 import { Switch } from '../ui/Switch'
 import { ToolPanel } from './common'
+import { MiniWrappedCard } from '../share/MiniWrappedCard'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
@@ -58,6 +59,7 @@ export function WrappedTool() {
 
   return (
     <div className="space-y-4">
+      <MiniWrappedCard />
       <ToolPanel
         title={`KeyTwo Wrapped ${year}`}
         subtitle="Your year in money. The image you share shows percentages and counts, never peso amounts."

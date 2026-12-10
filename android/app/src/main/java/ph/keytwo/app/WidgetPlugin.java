@@ -46,12 +46,14 @@ public class WidgetPlugin extends Plugin {
     }
 
     /**
-     * update({ label, amount, detail, bill: { label, title, amount, detail }, goal: { name, amount, detail, percent } })
+     * update({ label, amount, detail, bill: { label, title, amount, detail }, goal: { name, amount, detail, percent },
+     *   forecast: { title, amount, detail, points: "0,40,…", low } })
      */
     @PluginMethod
     public void update(PluginCall call) {
         JSObject bill = call.getObject("bill", new JSObject());
         JSObject goal = call.getObject("goal", new JSObject());
+        JSObject forecast = call.getObject("forecast", new JSObject());
         getContext().getSharedPreferences(KeyTwoWidget.PREFS, android.content.Context.MODE_PRIVATE)
             .edit()
             .putString("label", call.getString("label", "Left to spend"))
@@ -65,6 +67,11 @@ public class WidgetPlugin extends Plugin {
             .putString("goal_amount", goal.getString("amount", ""))
             .putString("goal_detail", goal.getString("detail", ""))
             .putInt("goal_percent", goal.getInteger("percent", 0))
+            .putString("forecast_title", forecast.getString("title", "Until payday"))
+            .putString("forecast_amount", forecast.getString("amount", ""))
+            .putString("forecast_detail", forecast.getString("detail", ""))
+            .putString("forecast_points", forecast.getString("points", ""))
+            .putBoolean("forecast_low", Boolean.TRUE.equals(forecast.getBoolean("low", false)))
             .apply();
         KeyTwoWidget.refresh(getContext());
         call.resolve();

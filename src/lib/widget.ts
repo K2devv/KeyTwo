@@ -1,8 +1,11 @@
-import { format } from 'date-fns'
+import { addDays, format } from 'date-fns'
+import { fromISODate } from './dates'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { budgetInfo, cycleInfo, goalProgress, nextPlanned, pesoBalances, walletBalances } from './derive'
+import { forecast } from './forecast'
 import { formatPeso } from './money'
+import { t } from './i18n'
 import { isNativeApp } from './native'
 import { vaultLocked } from '../store/vault'
 
@@ -18,6 +21,7 @@ interface WidgetFigures {
   detail: string
   bill: { label: string; title: string; amount: string; detail: string }
   goal: { name: string; amount: string; detail: string; percent: number }
+  forecast: { title: string; amount: string; detail: string; points: string; low: boolean }
 }
 
 interface WidgetPlugin {
@@ -57,6 +61,35 @@ function goalFigures(hidden: boolean, balances: Record<string, number>): WidgetF
   }
 }
 
+/**
+ * Payday forecast: the spendable total each day until payday (bills and planned income included) as
+ * a line the widget draws, the balance on the eve of payday, and the lowest point before it.
+ * `points` are 0–100, comma-separated, scaled between the lowest and highest day.
+ */
+function forecastFigures(now: Date, hidden: boolean, balances: Record<string, number>): WidgetFigures['forecast'] {
+  const { wallets, transactions, settings } = useStore.getState()
+  const cycle = cycleInfo(transactions, now)
+  const f = forecast({ wallets, txs: transactions, balances, rates: settings.rates, today: now, until: cycle.end, defaultThreshold: 0 })
+  const title = cycle.source === 'income' ? `${t('widget.forecastTitle')} · ${format(addDays(cycle.end, 1), 'MMM d')}` : `${t('widget.forecastTitle')} · ${format(cycle.end, 'MMM d')}`
+  if (!f.points.length) return { title, amount: 'Open KeyTwo', detail: '', points: '', low: false }
+  const values = f.points.map((p) => p.value)
+  const min = Math.min(...values, 0)
+  const max = Math.max(...values)
+  const span = max - min || 1
+  const end = values[values.length - 1]
+  const lowest = f.points.reduce((m, p) => (p.value < m.value ? p : m), f.points[0])
+  const bills = f.events.filter((e) => e.tx.type === 'expense').length
+  const negative = lowest.value < 0
+  const lowLine = negative ? `Short by ${formatPeso(-lowest.value)} on ${format(fromISODate(lowest.date), 'MMM d')}` : `Lowest ${formatPeso(lowest.value)} on ${format(fromISODate(lowest.date), 'MMM d')}`
+  return {
+    title,
+    amount: hidden ? HIDDEN : formatPeso(end),
+    detail: hidden ? `${bills} bills before payday` : `${lowLine} · ${bills} bill${bills === 1 ? '' : 's'}`,
+    points: values.map((v) => Math.round(((v - min) / span) * 100)).join(','),
+    low: negative,
+  }
+}
+
 /** The widgets' lines, worked out from the same numbers as Home. */
 export function widgetFigures(now = new Date()): WidgetFigures {
   const { wallets, transactions, settings } = useStore.getState()
@@ -64,7 +97,8 @@ export function widgetFigures(now = new Date()): WidgetFigures {
   const balances = walletBalances(wallets, transactions)
   const bill = billFigures(now, hidden)
   const goal = goalFigures(hidden, balances)
-  if (!wallets.length) return { label: 'KeyTwo', amount: 'Add a wallet', detail: 'Tap to open', bill, goal }
+  const payday = forecastFigures(now, hidden, balances)
+  if (!wallets.length) return { label: 'KeyTwo', amount: 'Add a wallet', detail: 'Tap to open', bill, goal, forecast: payday }
   const peso = pesoBalances(wallets, balances, settings.rates)
   const cycle = cycleInfo(transactions, now)
   const info = budgetInfo(wallets, transactions, peso, cycle)
@@ -75,6 +109,7 @@ export function widgetFigures(now = new Date()): WidgetFigures {
     detail: hidden ? until : `${formatPeso(info.daily)} a day · ${cycle.daysLeft} days ${until}`,
     bill,
     goal,
+    forecast: payday,
   }
 }
 

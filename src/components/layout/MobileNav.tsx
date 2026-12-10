@@ -3,6 +3,7 @@ import * as motion from 'motion/react-m'
 import { TNavLink } from '../ui/TLink'
 import { useUI } from '../../store/useUI'
 import { SNAPPY } from '../../lib/motion'
+import { useT } from '../../lib/i18n'
 
 function Tab({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   return (
@@ -29,14 +30,15 @@ function Tab({ to, label, icon: Icon }: { to: string; label: string; icon: Lucid
 /** Bottom tab bar for phones; the centre button adds a transaction. */
 export function MobileNav() {
   const openTxForm = useUI((s) => s.openTxForm)
+  const t = useT()
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 flex items-center border-t border-line bg-panel/80 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       style={{ viewTransitionName: 'mobilenav' }}
     >
-      <Tab to="/" label="Home" icon={Home} />
-      <Tab to="/wallets" label="Wallets" icon={Wallet} />
+      <Tab to="/" label={t('nav.home')} icon={Home} />
+      <Tab to="/wallets" label={t('nav.wallets')} icon={Wallet} />
       <div className="flex flex-1 justify-center">
         <motion.button
           type="button"
@@ -52,8 +54,8 @@ export function MobileNav() {
           <Plus size={26} strokeWidth={2.5} />
         </motion.button>
       </div>
-      <Tab to="/transactions" label="Activity" icon={ArrowLeftRight} />
-      <Tab to="/plan" label="Plan" icon={Target} />
+      <Tab to="/transactions" label={t('nav.activity')} icon={ArrowLeftRight} />
+      <Tab to="/plan" label={t('nav.planShort')} icon={Target} />
     </nav>
   )
 }

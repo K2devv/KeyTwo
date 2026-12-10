@@ -7,8 +7,10 @@ import type { Security } from '../types'
  * of the device's storage. Forgetting the PIN means losing the data, so backups matter.
  *
  * Before unlocking, the lock screen reads the PIN check and settings from a small plain record
- * (`keytwo-lock`), because the encrypted store can't be read yet. Nothing is written to the store
- * while it's locked, so the empty start-up state can never overwrite the encrypted data.
+ * (`keytwo-lock` in localStorage), because the encrypted store can't be read yet. Nothing is written
+ * to the store while it's locked, so the empty start-up state can never overwrite the encrypted data.
+ *
+ * This file holds the key and the sealing; where the records live is `store/db.ts`.
  */
 
 const MIRROR_KEY = 'keytwo-lock'
@@ -31,9 +33,13 @@ interface Envelope {
 }
 
 let key: CryptoKey | null = null
-let writes: Promise<void> = Promise.resolve()
 
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+const b64 = (bytes: Uint8Array) => {
+  let s = ''
+  // In slices: spreading a large array into fromCharCode overflows the call stack.
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
 
@@ -62,72 +68,41 @@ function writeMirror(m: VaultMirror) {
 export const vaultEnabled = () => !!readMirror()
 /** Encrypted and not unlocked yet: the store holds nothing real. */
 export const vaultLocked = () => vaultEnabled() && !key
+/** The key to seal new records with, or null when encryption is off (or still locked). */
+export const sealingKey = (): CryptoKey | null => (vaultEnabled() ? key : null)
+/** The key to open sealed records with, if unlocked. */
+export const openingKey = (): CryptoKey | null => key
 
-const isEnvelope = (raw: string | null) => !!raw && raw.startsWith('{"keytwoVault":1')
+export const isEnvelope = (raw: string | null | undefined): raw is string => !!raw && raw.startsWith('{"keytwoVault":1')
 
 async function deriveKey(pin: string, encSalt: string): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(encSalt), iterations: ITERATIONS }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
 }
 
-async function seal(k: CryptoKey, text: string): Promise<string> {
+export async function seal(k: CryptoKey, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(text)))
   const env: Envelope = { keytwoVault: 1, iv: b64(iv), data: b64(data) }
   return JSON.stringify(env)
 }
 
-async function open(k: CryptoKey, raw: string): Promise<string> {
+export async function openSealed(k: CryptoKey, raw: string): Promise<string> {
   const env = JSON.parse(raw) as Envelope
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, k, unb64(env.data))
   return new TextDecoder().decode(plain)
 }
 
-/** Storage read for the store: plain data as it is, encrypted data once unlocked, nothing while locked. */
-export function vaultGet(name: string): string | null | Promise<string | null> {
-  const raw = ls()?.getItem(name) ?? null
-  if (!isEnvelope(raw)) return raw
-  if (!key) return null
-  return open(key, raw!).catch(() => null)
-}
-
 /**
- * Storage write for the store. Returns false when the write was skipped (locked). Encrypted writes are
- * queued so an older state can never land after a newer one.
+ * Lock screen: makes the key from the PIN and checks it by opening one sealed record (`sample`, if
+ * there is one). True when it worked; the store can then load.
  */
-export function vaultSet(name: string, value: string, onDone: (err?: unknown) => void): boolean {
-  const store = ls()
-  if (!store) return false
-  if (!vaultEnabled()) {
-    try {
-      store.setItem(name, value)
-      onDone()
-    } catch (err) {
-      onDone(err)
-    }
-    return true
-  }
-  if (!key) return false
-  const k = key
-  writes = writes.then(async () => {
-    try {
-      store.setItem(name, await seal(k, value))
-      onDone()
-    } catch (err) {
-      onDone(err)
-    }
-  })
-  return true
-}
-
-/** Lock screen: checks the PIN by decrypting the saved data. True when it worked (the store can rehydrate). */
-export async function unlockVault(pin: string, storeKey: string): Promise<boolean> {
+export async function tryUnlock(pin: string, sample: string | null): Promise<boolean> {
   const m = readMirror()
   if (!m) return false
   try {
     const k = await deriveKey(pin, m.encSalt)
-    const raw = ls()?.getItem(storeKey) ?? null
-    if (isEnvelope(raw)) await open(k, raw!)
+    if (isEnvelope(sample)) await openSealed(k, sample)
     key = k
     return true
   } catch {
@@ -135,28 +110,17 @@ export async function unlockVault(pin: string, storeKey: string): Promise<boolea
   }
 }
 
-/** Turns encryption on: encrypts what's saved now with a key from the PIN. */
-export async function enableVault(pin: string, security: Security, storeKey: string, currentJSON: string) {
+/** Turns encryption on (or changes the PIN): from now on records are sealed with a key from this PIN. */
+export async function startSealing(pin: string, security: Security) {
   const encSalt = hex(crypto.getRandomValues(new Uint8Array(16)))
-  const k = await deriveKey(pin, encSalt)
-  await writes
-  const sealed = await seal(k, currentJSON)
-  ls()?.setItem(storeKey, sealed)
-  key = k
+  key = await deriveKey(pin, encSalt)
   writeMirror({ v: 1, encrypted: true, encSalt, salt: security.salt, pinHash: security.pinHash, autoLockMinutes: security.autoLockMinutes })
 }
 
-/** Turns encryption off: saves the data in the clear again. */
-export async function disableVault(storeKey: string, currentJSON: string) {
-  await writes
+/** Turns encryption off: records are written in the clear again. */
+export function stopSealing() {
   ls()?.removeItem(MIRROR_KEY)
-  ls()?.setItem(storeKey, currentJSON)
   key = null
-}
-
-/** New PIN: re-encrypts with a key from it. */
-export async function rekeyVault(pin: string, security: Security, storeKey: string, currentJSON: string) {
-  await enableVault(pin, security, storeKey, currentJSON)
 }
 
 /** Keeps the lock screen's plain copy of the PIN check and auto-lock time current. */
@@ -167,6 +131,5 @@ export function updateMirror(security: Security) {
 
 /** Erase everything: forget encryption too. */
 export function resetVault() {
-  ls()?.removeItem(MIRROR_KEY)
-  key = null
+  stopSealing()
 }

@@ -6,8 +6,9 @@ import { haptic } from '../../lib/haptics'
 import { checkPin, verifyBiometric } from '../../lib/lock'
 import { clearNativeBio, nativeBioStatus, unlockNativeBio } from '../../lib/bioKey'
 import { useLock } from '../../store/useLock'
-import { STORE_KEY, useStore } from '../../store/useStore'
-import { unlockVault, vaultLocked } from '../../store/vault'
+import { useStore } from '../../store/useStore'
+import { unlockVault } from '../../store/db'
+import { vaultLocked } from '../../store/vault'
 import { LogoMark } from './Logo'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del']
@@ -28,7 +29,7 @@ export function LockScreen() {
     async (value: string) => {
       setChecking(true)
       // Encrypted data: the PIN is checked by decrypting it, then the store loads the real data.
-      const ok = vaultLocked() ? (await unlockVault(value, STORE_KEY)) && (await useStore.persist.rehydrate(), true) : await checkPin(value, security.salt, security.pinHash)
+      const ok = vaultLocked() ? (await unlockVault(value)) && (await useStore.persist.rehydrate(), true) : await checkPin(value, security.salt, security.pinHash)
       setChecking(false)
       if (ok) {
         haptic('success')

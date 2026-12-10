@@ -22,6 +22,7 @@ import { Meter } from '../ui/Meter'
 import { Modal } from '../ui/Modal'
 import { Money } from '../ui/Money'
 import { EmergencyFundCard } from './EmergencyFund'
+import { GoalWhatIf } from './GoalWhatIf'
 
 export function GoalsTab() {
   const goals = useStore((s) => s.goals)
@@ -154,6 +155,7 @@ function GoalCard({ goal, plan, onEdit, onAdd }: { goal: Goal; plan: GoalPlan; o
           </div>
         </div>
         {!plan.done && <PlanLine goal={goal} plan={plan} />}
+        {!plan.done && goal.kind !== 'fund' && <GoalWhatIf goal={goal} saved={plan.saved} remaining={plan.remaining} />}
         {goal.kind === 'fund' && goal.repeat === 'yearly' && goal.deadline && (plan.done || plan.late) && (
           <Button size="sm" className="w-full" onClick={() => nextYear(goal)}>
             <RotateCcw size={14} /> Paid. Start next year's fund

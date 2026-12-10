@@ -14,6 +14,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { Modal } from '../ui/Modal'
 import { Money } from '../ui/Money'
 import { Field, FormError, ToolPanel } from './common'
+import { OweReminderButton } from '../share/OweReminder'
 
 /** Barkada split: shared costs for a group or trip, who's up or down, and the fewest payments to settle. */
 export function SplitTool() {
@@ -203,6 +204,7 @@ function GroupDetail({ group, onBack }: { group: SplitGroup; onBack: () => void 
                 </span>
                 <span className="flex items-center gap-3">
                   <Money value={t.amount} className="font-semibold" />
+                  {t.to === group.members[0] && <OweReminderButton info={{ person: t.from, amount: t.amount, what: group.name }} />}
                   <Button size="sm" onClick={() => recordPayment(t)}>
                     Mark paid
                   </Button>
