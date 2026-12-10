@@ -26,7 +26,7 @@ Home-screen widgets: **left to spend** (with a + button), **next bill**, **savin
 
 ### Releases and downloads
 
-Push a version tag (`git tag v0.4.0 && git push origin v0.4.0`) and the **Release** workflow (`.github/workflows/release.yml`) builds every app and publishes a GitHub Release with fixed file names (`KeyTwo-Setup.exe`, `KeyTwo-arm64.dmg`, `KeyTwo-x64.dmg`, `KeyTwo.AppImage`, `KeyTwo.apk`) and a SHA-256 file for each. The download page at **/download** (`public/download/index.html`) links to the newest of each. The Android APK is signed with KeyTwo's own release key, so new versions install over the old one; the key is kept out of git, see `signing/README.md`. The repository (or the one named by the `RELEASE_REPO` variable) must be public for the download links and update checks to work.
+Push a version tag (`git tag v0.5.0 && git push origin v0.5.0`) and the **Release** workflow (`.github/workflows/release.yml`) builds every app and publishes a GitHub Release with fixed file names (`KeyTwo-Setup.exe`, `KeyTwo-arm64.dmg`, `KeyTwo-x64.dmg`, `KeyTwo.AppImage`, `KeyTwo.apk`) and a SHA-256 file for each. The download page at **/download** (`public/download/index.html`) links to the newest of each. The Android APK is signed with KeyTwo's own release key, so new versions install over the old one; the key is kept out of git, see `signing/README.md`. The repository (or the one named by the `RELEASE_REPO` variable) must be public for the download links and update checks to work.
 
 ### Desktop app
 
